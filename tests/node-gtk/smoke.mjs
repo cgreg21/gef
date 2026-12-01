@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import Gtk from 'gi:Gtk-4.0';
 import { createGtplRenderRuntime, createGtkRenderHost, Injector, mountGtplTemplate, signal } from '../../dist/runtime/src/index.js';
 import { createGtkUiRegistry } from '../../dist/ui/src/index.js';
+import { checkNativeFlex } from '../native-flex.js';
 import { checkNativeRepeat } from '../native-repeat.js';
 import renderSmoke from '../../dist/node-gtk-view.js';
 
@@ -18,6 +19,16 @@ checkNativeRepeat({ host, runtime, signal, labelOf: (widget) => widget.label,
     const widgets = [];
     for (let child = list.getFirstChild(); child; child = child.getNextSibling()) widgets.push(child);
     return widgets;
+  },
+});
+
+checkNativeFlex({ host, runtime, signal,
+  item: attrs => host.element('GtkBox', { 'width-request': 20, 'height-request': 20, ...attrs }, undefined),
+  mount() {}, allocate: (box, size) => box.allocate(size, size, -1, null),
+  visible: (node, value) => node.setVisible(value),
+  bounds(node, direction) {
+    const { x, y, width, height } = node.getAllocation();
+    return direction === 'row' ? [x, width] : [y, height];
   },
 });
 

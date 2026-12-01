@@ -63,7 +63,7 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
   if [[ -n "$probe" ]]; then
     probe_dir="${XDG_DATA_HOME}/gnome-shell/extensions/$probe"
     mkdir "$probe_dir"
-    cp tests/gnome-shell-51/repeat-probe/{metadata.json,extension.js} tests/native-repeat.js "$probe_dir/"
+    cp tests/gnome-shell-51/repeat-probe/{metadata.json,extension.js} tests/native-{repeat,flex}.js "$probe_dir/"
     ln -s "../$uuid" "$probe_dir/candidate"
   fi
 

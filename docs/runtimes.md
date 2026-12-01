@@ -99,7 +99,7 @@ Par exemple, supprimer la première ligne doit produire un seul retrait ; envoye
 - Les runtimes GJS et Node-GTK ne sont pas interchangeables.
 - Les composants disponibles dépendent des widgets exposés par le renderer natif. Une API commune ne garantit pas que chaque propriété ou widget existe sur chaque plateforme.
 - GTPL génère des fonctions de rendu ; il ne fournit ni DOM, ni navigateur, ni moteur HTML.
-- Le layout Flex avancé (wrap, grow, shrink et justification) est disponible dans le calculateur TypeScript indépendant. Les renderers natifs GTK `Gtk.Box` et GNOME Shell `St.BoxLayout` ne fournissent pas le retour à la ligne ni les poids `grow` ; GTPL rejette désormais explicitement ces options au lieu de les transmettre silencieusement aux widgets. Utiliser `Grid` pour organiser les lignes ou `expand="true"` pour une expansion native booléenne.
+- `Flex` répartit l’espace libre sur GTK et St avec `start`, `center`, `end` ou `space-between`, via `justify` ou un binding `[justify]`. `gap` sépare les enfants visibles ; `homogeneous` et l’expansion d’un enfant ont priorité sur la justification. Voir les [règles et l’exemple GTPL](ui-layout.md#gtpl-flex-container). Le retour à la ligne et les poids `grow` restent disponibles dans le calculateur TypeScript ; les widgets GTPL refusent ces deux options. Utiliser `Grid` pour des lignes explicites et `expand="true"` pour une expansion native booléenne.
 - Le packaging doit être exécuté sur le système cible. Le bundle macOS n'est pas signé ni notarié.
 - Les smoke tests automatisés vérifient des chemins représentatifs, pas toutes les configurations de bureau, tous les thèmes ou toutes les extensions tierces.
 

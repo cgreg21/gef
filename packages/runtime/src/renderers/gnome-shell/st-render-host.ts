@@ -1,3 +1,4 @@
+import { flexAttributes, mountFlex } from '../native-flex.js';
 import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
@@ -18,6 +19,7 @@ export interface StActor {
   get_layout_manager?(): { set_homogeneous?(value: boolean): void };
   connect(signal: string, callback: (actor: StActor, ...args: unknown[]) => unknown): number;
   disconnect(id: number): void;
+  needs_expand?(axis: number): boolean;
   destroy(): void;
 }
 
@@ -120,34 +122,6 @@ function alignValue(value: unknown): number {
   return alignment;
 }
 
-function flexValue(attribute: string, value: unknown): unknown {
-  if (attribute === 'direction') {
-    if (value === 'row') return 0;
-    if (value === 'column') return 1;
-    throw new Error('Flex direction must be "row" or "column".');
-  }
-  if (attribute === 'gap') {
-    const gap = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(gap) || gap < 0) throw new Error('Flex gap must be a non-negative number.');
-    return gap;
-  }
-  if (attribute === 'homogeneous') {
-    if (value === true || value === 'true') return true;
-    if (value === false || value === 'false') return false;
-    throw new Error('Flex homogeneous must be "true" or "false".');
-  }
-  return value;
-}
-
-function layoutAttribute(name: string, attribute: string, value: unknown): [string, unknown] {
-  if (name !== 'Flex' || !['direction', 'gap', 'homogeneous'].includes(attribute)) return [attribute, value];
-  const property = attribute === 'direction' ? 'orientation' : attribute === 'gap' ? 'spacing' : 'homogeneous';
-  if (isGtplBinding(value)) {
-    return [property, { kind: 'binding', get: () => flexValue(attribute, value.get()) } satisfies GtplBinding<unknown>];
-  }
-  return [property, flexValue(attribute, value)];
-}
-
 function setFlexHomogeneous(actor: StActor, value: boolean): void {
   const layout = actor.get_layout_manager?.();
   if (!layout?.set_homogeneous) throw new Error('This St Flex widget does not support homogeneous sizing.');
@@ -214,6 +188,22 @@ export function createStRenderHost(
   const destroyed = new WeakSet<StActor>();
   const actorResources = new WeakMap<StActor, ResourceScope>();
   const fragmentChildren = new WeakMap<StActor, readonly StActor[]>();
+  // St takes a single inline stylesheet. Keep component styles, host bindings
+  // and the layout's reserved spacing declaration when any one of them changes.
+  type Layer = 'element' | 'host' | 'layout';
+  type Styles = Partial<Record<Layer, Map<string, string>>> & { css?: string };
+  const styles = new WeakMap<StActor, Styles>();
+  const applyStyle = (actor: StActor, layer: Layer, values: Map<string, string>): void => {
+    const state = styles.get(actor) ?? {};
+    state[layer] = values;
+    const css = styleText(new Map([...(state.element ?? []), ...(state.host ?? []), ...(state.layout ?? [])]));
+    if (/[{}]/.test(css)) throw new Error('GTPL style must contain CSS declarations only (without braces).');
+    if (!actor.set_style) throw new Error('This St widget does not support inline styles.');
+    if (css !== state.css) actor.set_style(css);
+    state.css = css;
+    styles.set(actor, state);
+  };
+  const setSpacing = (actor: StActor, gap: number): void => applyStyle(actor, 'layout', new Map([['spacing', `${gap}px`]]));
   const destroyActor = (actor: StActor): void => {
     if (destroyed.has(actor)) return;
     destroyed.add(actor);
@@ -288,7 +278,6 @@ export function createStRenderHost(
       }
       if (styleValue !== undefined || styleBindingValue !== undefined || styleBindings.length > 0) {
         if (!actor.set_style) throw new Error('This GNOME Shell component root does not support inline styles.');
-        let previousCss: string | undefined;
         const syncStyle = (): void => {
           const declarations = styleDeclarations(isGtplBinding(styleValue) ? styleValue.get() : styleValue);
           mergeStyleDeclarations(declarations, isGtplBinding(styleBindingValue) ? styleBindingValue.get() : styleBindingValue);
@@ -297,11 +286,7 @@ export function createStRenderHost(
             if (value === null || value === undefined) declarations.delete(item.name);
             else declarations.set(item.name, `${value}${item.unit ?? ''}`);
           }
-          const css = styleText(declarations);
-          if (/[{}]/.test(css)) throw new Error('GTPL style must contain CSS declarations only (without braces).');
-          if (css === previousCss) return;
-          actor.set_style!(css);
-          previousCss = css;
+          applyStyle(actor, 'host', declarations);
         };
         const hasReactiveStyle = [styleValue, styleBindingValue, ...styleBindings.map((item) => item.binding)]
           .some(isGtplBinding);
@@ -314,6 +299,8 @@ export function createStRenderHost(
       return () => actor.disconnect(id);
     },
     onDestroy: (actor, callback) => {
+      // A component may use a fragment as its lifecycle root. Keep that root intact.
+      fragmentChildren.delete(actor);
       actor.connect('destroy', () => {
         destroyed.add(actor);
         callback();
@@ -330,7 +317,6 @@ export function createStRenderHost(
       const classes: string[] = [];
       const classBindings: Array<{ name?: string; binding: GtplBinding<unknown> }> = [];
       const styleBindings: Array<{ name: string; unit?: string | undefined; binding: GtplBinding<unknown> }> = [];
-      let flexHomogeneous: boolean | undefined;
       let gridColumns = 2;
       let gridGap = 0;
       const selectOptions = name === 'StSelect' ? attributes.options : undefined;
@@ -385,14 +371,7 @@ export function createStRenderHost(
           if (!Number.isFinite(gridGap) || gridGap < 0) throw new Error('Grid gap must be a non-negative number.');
           continue;
         }
-        if (name === 'Flex' && attribute === 'homogeneous') {
-          if (isGtplBinding(value)) bindings.push(['homogeneous', {
-            kind: 'binding',
-            get: () => flexValue(attribute, value.get()),
-          } satisfies GtplBinding<unknown>]);
-          else flexHomogeneous = flexValue(attribute, value) as boolean;
-          continue;
-        }
+        if (name === 'Flex' && flexAttributes.has(attribute)) continue;
         if (name === 'Flex' && attribute === 'align') {
           for (const property of ['x_align', 'y_align']) {
             if (isGtplBinding(value)) bindings.push([property, {
@@ -411,14 +390,13 @@ export function createStRenderHost(
           }
           continue;
         }
-        const [property, normalized] = layoutAttribute(name, attribute, value);
-        if (isGtplBinding(normalized)) bindings.push([propertyName(property), normalized]);
-        else if (typeof normalized === 'function') events.push([property, normalized as (...args: unknown[]) => unknown]);
-        else properties[propertyName(property)] = normalized;
+        if (isGtplBinding(value)) bindings.push([propertyName(attribute), value]);
+        else if (typeof value === 'function') events.push([attribute, value as (...args: unknown[]) => unknown]);
+        else properties[propertyName(attribute)] = value;
       }
 
       if (name === 'Flex') properties.orientation ??= 0;
-      if (name === 'Grid') { properties.orientation = 1; properties.spacing = gridGap; }
+      if (name === 'Grid') properties.orientation = 1;
       if (name === 'HeaderBar') properties.orientation ??= 0;
       if (name === 'Sidebar') properties.orientation ??= 1;
       if (name === 'StSelect' && !options.popupMenu) throw new Error('StSelect requires GNOME Shell PopupMenu and Main.uiGroup dependencies.');
@@ -432,7 +410,6 @@ export function createStRenderHost(
       try {
         if (styleValue !== undefined || styleBindingValue !== undefined || styleBindings.length) {
           if (!actor.set_style) throw new Error('This St widget does not support inline styles.');
-          let previousCss: string | undefined;
           const syncStyle = (): void => {
             const declarations = styleDeclarations(isGtplBinding(styleValue) ? styleValue.get() : styleValue);
             const boundStyles = isGtplBinding(styleBindingValue) ? styleBindingValue.get() : styleBindingValue;
@@ -442,16 +419,12 @@ export function createStRenderHost(
               if (value === null || value === undefined) declarations.delete(item.name);
               else declarations.set(item.name, `${value}${item.unit ?? ''}`);
             }
-            const css = styleText(declarations);
-            if (/[{}]/.test(css)) throw new Error('GTPL style must contain CSS declarations only (without braces).');
-            if (css === previousCss) return;
-            actor.set_style!(css);
-            previousCss = css;
+            applyStyle(actor, 'element', declarations);
           };
-        const hasReactiveStyle = Object.entries(attributes).some(([name, value]) =>
-          (name === 'style' || name === 'styleBinding' || name.startsWith('style.')) && isGtplBinding(value));
-        if (hasReactiveStyle) resources.add(effect(syncStyle));
-        else syncStyle();
+          const hasReactiveStyle = Object.entries(attributes).some(([name, value]) =>
+            (name === 'style' || name === 'styleBinding' || name.startsWith('style.')) && isGtplBinding(value));
+          if (hasReactiveStyle) resources.add(effect(syncStyle));
+          else syncStyle();
         }
         let activeClasses = new Set<string>();
       let nextClasses = new Set<string>();
@@ -595,7 +568,6 @@ export function createStRenderHost(
           });
           resources.add(() => actor.disconnect(id));
         }
-        if (flexHomogeneous !== undefined) setFlexHomogeneous(actor, flexHomogeneous);
         for (const [property, binding] of bindings) {
           let previous: unknown;
           let initialized = false;
@@ -604,14 +576,10 @@ export function createStRenderHost(
             if (initialized && Object.is(value, previous)) return;
             initialized = true;
             previous = value;
-            if (name === 'Flex' && property === 'homogeneous') {
-              setFlexHomogeneous(actor, value as boolean);
-            } else {
-              actor.set_property(property, value);
-            }
+            actor.set_property(property, value);
           }));
         }
-        if (name === 'Grid') {
+        if (name === 'Grid' || name === 'Flex') {
           const nested = children ? fragmentChildren.get(children) : undefined;
           const nodes = children ? (nested ?? [children]) : [];
           if (children && nested) {
@@ -619,10 +587,41 @@ export function createStRenderHost(
             fragmentChildren.delete(children);
             destroyActor(children);
           }
-          for (let index = 0; index < nodes.length; index += gridColumns) {
-            const row = new St.BoxLayout({ orientation: 0, spacing: gridGap });
-            actor.add_child?.(row);
-            appendChildren(row, nodes.slice(index, index + gridColumns));
+          if (name === 'Flex') {
+            const expansion = ['x_expand', 'y_expand'] as const;
+            mountFlex(attributes, nodes, resources, {
+              append: node => appendChildren(actor, [node]),
+              separator: () => new St.Widget({ visible: false, reactive: false, can_focus: false }),
+              place(node, axis, size, expand, visible) {
+                node.set_property('width', axis === 0 ? size : 0);
+                node.set_property('height', axis === 1 ? size : 0);
+                node.set_property('x_expand', axis === 0 && expand);
+                node.set_property('y_expand', axis === 1 && expand);
+                node.set_property('visible', visible);
+              },
+              visible: node => readProperty(node, 'visible') !== false,
+              expands: (node, axis) => node.needs_expand?.(axis) ?? Boolean(readProperty(node, expansion[axis])),
+              watch(node, update) {
+                for (const prop of ['visible', 'x-expand', 'y-expand']) {
+                  const id = node.connect(`notify::${prop}`, update);
+                  resources.add(() => { if (!destroyed.has(node)) node.disconnect(id); });
+                }
+              },
+              orientation: axis => actor.set_property('orientation', axis),
+              spacing: gap => setSpacing(actor, gap),
+              homogeneous: enabled => setFlexHomogeneous(actor, enabled),
+              inheritExpand(axis, expand) {
+                const key = expansion[axis];
+                if (!('expand' in attributes || Object.keys(attributes).some(k => propertyName(k) === key))) actor.set_property(key, expand);
+              },
+            });
+          } else {
+            setSpacing(actor, gridGap);
+            for (let index = 0; index < nodes.length; index += gridColumns) {
+              const row = new St.BoxLayout({ orientation: 0, style: `spacing: ${gridGap}px;` });
+              actor.add_child?.(row);
+              appendChildren(row, nodes.slice(index, index + gridColumns));
+            }
           }
         } else if (name !== 'StTextArea') {
           appendChildren(actor, children ? [children] : []);

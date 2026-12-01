@@ -84,19 +84,25 @@ Use `HeaderBar` and `Sidebar` directly in templates; no TypeScript layout config
 
 ## GTPL Flex container
 
-Use the native `Flex` container directly in a template:
+Use `justify` to position the children in the space allocated to a row or column. For example, this toolbar keeps a minimum of 12 pixels between actions and moves them to opposite ends as the window grows:
 
 ```html
-<Flex direction="column" gap="8">
-  <Label>Title</Label>
-  <Flex direction="row" gap="12">
-    <Button>Cancel</Button>
-    <Button>Save</Button>
-  </Flex>
+<Flex direction="row" justify="space-between" gap="12">
+  <GefButton label="Cancel" />
+  <GefButton label="Save" />
 </Flex>
 ```
 
-`direction` accepts `row` or `column`; `gap` is a non-negative number of pixels; `homogeneous` accepts `true` or `false` and enables equal child sizing in the native box; `align` accepts `fill`, `start`, `center` or `end`. Both renderers map these attributes to native properties. `direction` and `homogeneous` support reactive GTPL bindings. A child may set `expand="true"` to request extra space on both axes (GTK `hexpand`/`vexpand`, St `x_expand`/`y_expand`); the value can also be bound reactively. `align` controls the Flex container's own horizontal and vertical alignment in its parent, not the alignment of each child. Main-axis justification is not exposed because Gtk.Box and St.BoxLayout do not offer the same native justification property. Per-child grow weights and wrapping are also not yet part of the GTPL API.
+| Attribute | Behavior on GTK and GNOME Shell |
+| --- | --- |
+| `direction` | `row` (default) or `column`; also selects the axis used by `justify`. |
+| `justify` | `start` (default), `center` and `end` pack the children together. `space-between` distributes free space between visible items; one visible item stays at the start. |
+| `gap` | Minimum separation between adjacent visible items, in whole non-negative pixels. No gap is added at either edge. |
+| `homogeneous` | `true` gives each visible child an equal slot before justification. The widget's native alignment controls its position within the slot. |
+| `expand` (on a child) | `true` requests extra space on both axes. Expanding children take precedence over `justify` on the main axis. For a nested group with changing expansion, bind `expand` on the direct item. |
+| `align` | `fill`, `start`, `center` or `end` positions the **Flex container itself** in its parent on both axes. |
+
+All six attributes accept reactive bindings, for example `[justify]="placement.get()"`. Siblings written in the template become separate Flex items; a structural block such as `@for` remains one managed container. Changes to direction, gap or justification preserve the widgets and their bindings. The [Layouts demo](../packages/examples/kitchen-sink/demos/layouts.gtpl) lets you switch modes on the same row. Native GTPL does not yet support wrapping or numeric grow weights.
 
 ## GTPL Grid container
 

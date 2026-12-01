@@ -1,6 +1,6 @@
 {
   "uuid": "gef-repeat-probe@example.com",
-  "name": "GEF native repeat test",
-  "description": "CI check for keyed rows on native St actors",
+  "name": "GEF native renderer tests",
+  "description": "CI check for keyed rows and Flex allocations on native St actors",
   "shell-version": ["51"]
 }

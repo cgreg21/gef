@@ -489,6 +489,30 @@ describe('createGtkRenderHost', () => {
     expect(() => host.element('Flex', { homogeneous: 'yes' }, undefined)).toThrow(/Flex homogeneous/);
   });
 
+  it('keeps lifecycle-owning fragments mounted as a single Flex item', () => {
+    const host = createGtkRenderHost(createGtk());
+    const state = signal('mounted');
+    const item = host.fragment([host.text({ kind: 'binding', get: () => state.get() })]);
+    let cleanups = 0;
+    host.onDestroy!(item, () => { cleanups++; });
+    const box = host.element('Flex', { justify: 'end' }, item) as FakeWidget;
+    expect(box.children).toContain(item);
+    expect(cleanups).toBe(0);
+    host.destroy(box);
+    expect(cleanups).toBe(1);
+  });
+
+  it('reports invalid justification and integer gap bindings', () => {
+    const host = createGtkRenderHost(createGtk());
+    expect(() => host.element('Flex', { justify: 'around' }, undefined)).toThrow(/Flex justify/);
+    const value = signal('center');
+    const box = host.element('Flex', { justify: { kind: 'binding', get: () => value.get() } }, undefined);
+    expect(() => value.set('fill')).toThrow(/Flex justify/);
+    host.destroy(box);
+    expect(() => value.set('other')).not.toThrow();
+    expect(() => host.element('Flex', { gap: { kind: 'binding', get: () => 1.5 } }, undefined)).toThrow(/Flex gap/);
+  });
+
   it('rejects native Flex options that GTK Box cannot implement', () => {
     const host = createGtkRenderHost(createGtk());
     expect(() => host.element('Flex', { wrap: true }, undefined)).toThrow(/Flex wrap is not supported/);

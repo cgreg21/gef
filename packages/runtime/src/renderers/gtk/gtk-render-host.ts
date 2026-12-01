@@ -1,3 +1,4 @@
+import { flexAttributes, mountFlex } from '../native-flex.js';
 import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
@@ -31,6 +32,8 @@ export interface GtkActor {
   off?(signal: string, callback: (...args: unknown[]) => unknown): void;
   get_parent?(): GtkActor | null;
   getParent?(): GtkActor | null;
+  compute_expand?(axis: number): boolean;
+  computeExpand?(axis: number): boolean;
   add_css_class?(name: string): void;
   remove_css_class?(name: string): void;
   setChild?(child: GtkActor | null): void;
@@ -72,6 +75,7 @@ export interface GtkInlineCssProvider {
 }
 
 export interface GtkNamespace {
+  readonly AccessibleRole?: { readonly PRESENTATION: number };
   readonly Orientation?: { readonly HORIZONTAL: number; readonly VERTICAL: number };
   readonly CssProvider?: new () => GtkInlineCssProvider;
   readonly STYLE_PROVIDER_PRIORITY_APPLICATION?: number;
@@ -200,25 +204,6 @@ function orientationValue(value: unknown, Gtk: GtkNamespace): number {
   throw new Error('GTK orientation must be "horizontal" or "vertical".');
 }
 
-function flexValue(attribute: string, value: unknown): unknown {
-  if (attribute === 'direction') {
-    if (value === 'row') return 0;
-    if (value === 'column') return 1;
-    throw new Error('Flex direction must be "row" or "column".');
-  }
-  if (attribute === 'gap') {
-    const gap = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(gap) || gap < 0) throw new Error('Flex gap must be a non-negative number.');
-    return gap;
-  }
-  if (attribute === 'homogeneous') {
-    if (value === true || value === 'true') return true;
-    if (value === false || value === 'false') return false;
-    throw new Error('Flex homogeneous must be "true" or "false".');
-  }
-  return value;
-}
-
 function layoutAttribute(name: string, attribute: string, value: unknown): [string, unknown] {
   if (name === 'Grid' && attribute === 'columns') {
     const columns = typeof value === 'number' ? value : Number(value);
@@ -230,12 +215,7 @@ function layoutAttribute(name: string, attribute: string, value: unknown): [stri
     if (!Number.isFinite(gap) || gap < 0) throw new Error('Grid gap must be a non-negative number.');
     return ['column-spacing', gap];
   }
-  if (name !== 'Flex' || !['direction', 'gap', 'homogeneous'].includes(attribute)) return [attribute, value];
-  const property = attribute === 'direction' ? 'orientation' : attribute === 'gap' ? 'spacing' : 'homogeneous';
-  if (isGtplBinding(value)) {
-    return [property, { kind: 'binding', get: () => flexValue(attribute, value.get()) } satisfies GtplBinding<unknown>];
-  }
-  return [property, flexValue(attribute, value)];
+  return [attribute, value];
 }
 
 function readProperty(actor: GtkActor, property: string, api: 'gjs' | 'node-gtk'): unknown {
@@ -479,6 +459,8 @@ export function createGtkRenderHost(
     },
     listen: (actor, event, handler) => connectSignal(actor, event, (_source, ...args) => handler(...args)),
     onDestroy: (actor, callback) => {
+      // A component may use a fragment as its lifecycle root. Keep that root intact.
+      fragments.delete(actor);
       const scope = resources.get(actor);
       if (!scope) throw new Error('Cannot attach lifecycle cleanup to an unmanaged GTK widget.');
       scope.add(callback);
@@ -515,6 +497,7 @@ export function createGtkRenderHost(
         if (name === 'Flex' && attribute === 'wrap') {
           throw new Error('GTPL Flex wrap is not supported by native box widgets; use Grid or the FlexLayout calculator.');
         }
+        if (name === 'Flex' && flexAttributes.has(attribute)) continue;
         if (isSelect && ['options', 'value', 'valueChange'].includes(attribute)) continue;
         if (isTextArea && ['text', 'textChange'].includes(attribute)) continue;
         if (isPasswordInput && ['text', 'textChange'].includes(attribute)) continue;
@@ -757,8 +740,7 @@ export function createGtkRenderHost(
             setProperty(actor, property, value, options.api ?? 'gjs');
           }));
         }
-        if (name === 'Grid') {
-          if (typeof actor.attach !== 'function') throw new Error('This GTK Grid widget does not support child placement.');
+        if (name === 'Grid' || name === 'Flex') {
           const fragmentNodes = child && fragments.has(child) ? children.get(child) ?? [] : undefined;
           const nodes = child ? (fragmentNodes ?? [child]) : [];
           if (child && fragmentNodes) {
@@ -766,8 +748,39 @@ export function createGtkRenderHost(
             children.set(child, []);
             disposeWidget(child);
           }
-          nodes.forEach((node, index) => actor.attach?.(node, index % gridColumns, Math.floor(index / gridColumns), 1, 1));
           children.set(actor, nodes);
+          if (name === 'Flex') {
+            const api = options.api ?? 'gjs';
+            const expansion = ['hexpand', 'vexpand'] as const;
+            const set = (node: GtkActor, key: string, value: unknown): void => setProperty(node, key, value, api);
+            mountFlex(attributes, nodes, scope, {
+              append: node => addChild(actor, node),
+              separator: () => new Gtk.Box({ visible: false, [propertyName('can-target', api)]: false,
+                ...(Gtk.AccessibleRole ? { [propertyName('accessible-role', api)]: Gtk.AccessibleRole.PRESENTATION } : {}) }),
+              place(node, axis, size, expand, visible) {
+                set(node, 'width-request', axis === 0 ? size : 0);
+                set(node, 'height-request', axis === 1 ? size : 0);
+                set(node, 'hexpand', axis === 0 && expand);
+                set(node, 'vexpand', axis === 1 && expand);
+                set(node, 'visible', visible);
+              },
+              visible: node => readProperty(node, 'visible', api) !== false,
+              expands: (node, axis) => (node.compute_expand ?? node.computeExpand)?.call(node, axis)
+                ?? Boolean(readProperty(node, expansion[axis], api)),
+              watch(node, update) {
+                for (const prop of ['visible', ...expansion]) scope.add(connectSignal(node, `notify::${prop}`, update));
+              },
+              orientation: axis => set(actor, 'orientation', axis),
+              spacing: size => set(actor, 'spacing', size),
+              homogeneous: enabled => set(actor, 'homogeneous', enabled),
+              inheritExpand(axis, expand) {
+                if (!('expand' in attributes || expansion[axis] in attributes)) set(actor, expansion[axis], expand);
+              },
+            });
+          } else {
+            if (!actor.attach) throw new Error('This GTK Grid widget does not support child placement.');
+            nodes.forEach((node, index) => actor.attach!(node, index % gridColumns, Math.floor(index / gridColumns), 1, 1));
+          }
         } else if (child) {
           addChild(actor, child);
           children.set(actor, [child]);

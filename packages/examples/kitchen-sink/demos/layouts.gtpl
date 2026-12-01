@@ -17,6 +17,13 @@
       </Grid>
     </Flex>
   </Flex>
+  <GefLabel text="Distribute free space in a row" />
+  <GefSelect [options]="modes" [value]="justify.get()" (selectedChange)="justify.set($event)" />
+  <Flex direction="row" [justify]="justify.get()" gap="12">
+    <GefLabel text="First" />
+    <GefLabel text="Second" />
+    <GefLabel text="Third" />
+  </Flex>
   <GtkSeparator orientation="horizontal" />
   <GtkLabel label="Progress and values" xalign="0" />
   <GtkProgressBar fraction="0.65" show-text="true" text="65%" />

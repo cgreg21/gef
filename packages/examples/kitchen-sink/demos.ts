@@ -1,5 +1,5 @@
 import {
-  mountGtplTemplate,
+  mountGtplTemplate, signal,
   type ComponentRegistry,
   type GtplRenderFunction,
   type GtplRenderHost,
@@ -54,7 +54,7 @@ export function createKitchenSinkDemos(storage: NoteStorage, files: TextFiles): 
     demo('actions', 'Actions', actions, {}),
     demo('forms', 'Forms', forms, {}),
     demo('preferences', 'Preferences', preferences, {}),
-    demo('layouts', 'Layouts', layouts, {}),
+    demo('layouts', 'Layouts', layouts, { modes: ['start', 'center', 'end', 'space-between'], justify: signal('space-between') }),
     demo('tasks', 'Tasks', tasks, new TasksApp(), ['apps/tasks.ts']),
     {
       ...demo('notes', 'Notes', notes, notesApp, ['apps/notes.ts', 'apps/note-storage.ts']),

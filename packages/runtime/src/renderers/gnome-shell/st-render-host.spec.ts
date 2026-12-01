@@ -404,9 +404,9 @@ describe('createStRenderHost', () => {
     const fragment = host.fragment(items);
     const grid = host.element('Grid', { columns: '2', gap: '10' }, fragment) as FakeActor;
 
-    expect(grid.properties).toMatchObject({ orientation: 1, spacing: 10 });
+    expect(grid.properties).toMatchObject({ orientation: 1, style: 'spacing: 10px;' });
     expect(grid.children).toHaveLength(2);
-    expect((grid.children[0] as FakeActor).properties).toMatchObject({ orientation: 0, spacing: 10 });
+    expect((grid.children[0] as FakeActor).properties).toMatchObject({ orientation: 0, style: 'spacing: 10px;' });
     expect((grid.children[0] as FakeActor).children).toEqual(items.slice(0, 2));
     expect((grid.children[1] as FakeActor).children).toEqual(items.slice(2));
     host.destroy(grid);
@@ -423,7 +423,7 @@ describe('createStRenderHost', () => {
       homogeneous: { kind: 'binding', get: () => homogeneous.get() },
     }, undefined) as FakeActor;
 
-    expect(flex.properties).toMatchObject({ orientation: 1, spacing: 8 });
+    expect(flex.properties).toMatchObject({ orientation: 1, style: 'spacing: 8px;' });
     expect(flex.layoutManager.homogeneous).toBe(true);
     direction.set('row');
     homogeneous.set('false');
@@ -432,6 +432,43 @@ describe('createStRenderHost', () => {
     host.destroy(flex);
     expect(() => host.element('Flex', { gap: -1 }, undefined)).toThrow(/Flex gap/);
     expect(() => host.element('Flex', { homogeneous: 'yes' }, undefined)).toThrow(/Flex homogeneous/);
+  });
+
+  it('keeps native spacing when component styles and reactive Flex gap change independently', () => {
+    const host = createStRenderHost(createSt());
+    const gap = signal(8), color = signal('red');
+    const box = host.element('Flex', { gap: { kind: 'binding', get: () => gap.get() }, style: 'padding: 2px;' }, undefined) as FakeActor;
+    host.setHostAttributes!(box, { 'style.color': { kind: 'binding', get: () => color.get() } });
+    gap.set(4); color.set('blue');
+    expect(box.properties.style).toBe('padding: 2px; color: blue; spacing: 4px;');
+    expect(box.properties).not.toHaveProperty('spacing');
+    host.destroy(box);
+    gap.set(10);
+    expect(box.properties.style).toContain('spacing: 4px;');
+  });
+
+  it('keeps lifecycle-owning fragments mounted as a single Flex item', () => {
+    const host = createStRenderHost(createSt());
+    const state = signal('mounted');
+    const item = host.fragment([host.text({ kind: 'binding', get: () => state.get() })]);
+    let cleanups = 0;
+    host.onDestroy!(item, () => { cleanups++; });
+    const box = host.element('Flex', { justify: 'end' }, item) as FakeActor;
+    expect(box.children).toContain(item);
+    expect(cleanups).toBe(0);
+    host.destroy(box);
+    expect(cleanups).toBe(1);
+  });
+
+  it('reports invalid justification and integer gap bindings', () => {
+    const host = createStRenderHost(createSt());
+    expect(() => host.element('Flex', { justify: 'around' }, undefined)).toThrow(/Flex justify/);
+    const value = signal('center');
+    const box = host.element('Flex', { justify: { kind: 'binding', get: () => value.get() } }, undefined);
+    expect(() => value.set('fill')).toThrow(/Flex justify/);
+    host.destroy(box);
+    expect(() => value.set('other')).not.toThrow();
+    expect(() => host.element('Flex', { gap: { kind: 'binding', get: () => 1.5 } }, undefined)).toThrow(/Flex gap/);
   });
 
   it('rejects native Flex options that St BoxLayout cannot implement', () => {

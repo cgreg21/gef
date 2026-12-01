@@ -231,7 +231,10 @@ jobs:
           docker exec "$container" useradd --create-home --uid "$(id -u)" ci
           docker exec "$container" loginctl enable-linger ci
           docker exec "$container" chown -R ci:ci /workspace
-          docker exec --user ci "$container" bash -lc "cd /workspace && npm install --ignore-scripts --no-audit --no-fund && npm run test:gnome:generated -- /candidate/gef.tgz"
+          # The container's /tmp tmpfs is not executable. The installed gef CLI
+          # must run directly from its consumer, just as it does on a desktop.
+          docker exec --user ci "$container" mkdir -m 700 /home/ci/gef-tmp
+          docker exec --user ci --env TMPDIR=/home/ci/gef-tmp "$container" bash -lc "cd /workspace && npm install --ignore-scripts --no-audit --no-fund && npm run test:gnome:generated -- /candidate/gef.tgz"
 
   gtk-integration:
     needs: quality

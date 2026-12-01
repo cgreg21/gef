@@ -52,7 +52,10 @@ The GTK and Fedora jobs download that same archive. The GTK job runs the
 installed `gef package`, extracts the tarball and AppImage, and waits for each
 packaged application to display its window and close. The Fedora job runs the
 installed CLI, runs `ego-check` on the extracted ZIP and installs it for two real
-enable/disable cycles. All three jobs must pass for the release commit.
+enable/disable cycles. A separate test extension in the same Shell process
+imports the installed candidate’s runtime and runs the same keyed-list edits as
+the Node-GTK smoke test. Both must reach ACTIVE and INACTIVE on each cycle.
+All three jobs must pass for the release commit.
 Running on a host with GTK installed does not prove a distribution contains
 every native library or works on a clean GTK-free host.
 

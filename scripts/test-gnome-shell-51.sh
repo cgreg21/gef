@@ -47,6 +47,7 @@ export LD_LIBRARY_PATH="/usr/lib64/gnome-shell:/usr/lib64/mutter-51${LD_LIBRARY_
 dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
   archive="$1"
   uuid="$2"
+  probe="$3"
   installed_uuid="$(gnome-extensions install --force --print-uuid "$archive")"
   if [[ "$installed_uuid" != "$uuid" ]]; then
     echo "Installed extension UUID does not match archive metadata: $installed_uuid" >&2
@@ -56,6 +57,14 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
   if [[ ! -f "$extension_dir/metadata.json" ]]; then
     echo "GNOME Shell extension was not installed at: $extension_dir" >&2
     exit 1
+  fi
+
+  # Stage the test extension separately; its imports point into the installed candidate.
+  if [[ -n "$probe" ]]; then
+    probe_dir="${XDG_DATA_HOME}/gnome-shell/extensions/$probe"
+    mkdir "$probe_dir"
+    cp tests/gnome-shell-51/repeat-probe/{metadata.json,extension.js} tests/native-repeat.js "$probe_dir/"
+    ln -s "../$uuid" "$probe_dir/candidate"
   fi
 
   pipewire >/tmp/gef-pipewire.log 2>&1 &
@@ -88,23 +97,23 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
 
   gjs -m tests/gnome-shell-51/smoke.js
 
-  for cycle in 1 2; do
-    gnome-extensions enable "$uuid"
-    extension_info="$(gnome-extensions info "$uuid")"
-    if ! grep -q "State: ACTIVE" <<< "$extension_info"; then
-      echo "Generated extension failed to reach ACTIVE state (cycle $cycle)." >&2
-      printf '%s\n' "$extension_info" >&2
-      exit 1
-    fi
-
-    gnome-extensions disable "$uuid"
-    extension_info="$(gnome-extensions info "$uuid")"
-    if ! grep -q "State: INACTIVE" <<< "$extension_info"; then
-      echo "Generated extension failed to reach INACTIVE state (cycle $cycle)." >&2
-      printf '%s\n' "$extension_info" >&2
-      exit 1
-    fi
-  done
-
-  echo "Generated EGO archive installed and enabled/disabled successfully twice."
-' _ "$archive" "$uuid"
+  check_cycles() {
+    local target="$1" extension_info cycle action expected
+    for cycle in 1 2; do
+      for action in enable disable; do
+        expected=ACTIVE
+        if [[ "$action" == disable ]]; then expected=INACTIVE; fi
+        gnome-extensions "$action" "$target"
+        extension_info="$(gnome-extensions info "$target")"
+        if ! grep -Fq "State: $expected" <<< "$extension_info"; then
+          echo "$target failed to reach $expected (cycle $cycle)." >&2
+          printf "%s\n" "$extension_info" >&2
+          exit 1
+        fi
+      done
+    done
+    echo "$target passed two enable/disable cycles."
+  }
+  check_cycles "$uuid"
+  if [[ -n "$probe" ]]; then check_cycles "$probe"; fi
+' _ "$archive" "$uuid" "${2:-}"

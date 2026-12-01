@@ -1,0 +1,6 @@
+{
+  "uuid": "gef-repeat-probe@example.com",
+  "name": "GEF native repeat test",
+  "description": "CI check for keyed rows on native St actors",
+  "shell-version": ["51"]
+}

@@ -19,4 +19,4 @@ for required in extension.js metadata.json app/app.component.view.js runtime/src
   fi
 done
 
-bash "$root/scripts/test-gnome-shell-51.sh" "$archive"
+bash "$root/scripts/test-gnome-shell-51.sh" "$archive" gef-repeat-probe@example.com

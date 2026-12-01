@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import Gtk from 'gi:Gtk-4.0';
 import { createGtplRenderRuntime, createGtkRenderHost, Injector, mountGtplTemplate, signal } from '../../dist/runtime/src/index.js';
 import { createGtkUiRegistry } from '../../dist/ui/src/index.js';
+import { checkNativeRepeat } from '../native-repeat.js';
 import renderSmoke from '../../dist/node-gtk-view.js';
 
 Gtk.init();
@@ -12,24 +13,13 @@ assert.equal(compiledView.node.label, 'Hello from compiled GTPL and Node-GTK!');
 compiledView.dispose();
 
 const runtime = createGtplRenderRuntime(host);
-// Exercise the real Gtk.Box sibling APIs with consecutive edits to the same list.
-const rows = signal(['a', 'b', 'c', 'd']);
-const list = runtime.for(runtime.bind(() => rows.get()), (key) => host.text(key), (key) => key, () => host.text('empty'));
-function rowWidgets() {
-  const widgets = [];
-  for (let child = list.getFirstChild(); child; child = child.getNextSibling()) widgets.push(child);
-  return widgets;
-}
-const original = new Map(rowWidgets().map((widget) => [widget.label, widget]));
-for (const keys of [['b', 'c', 'd', 'a'], ['d', 'x', 'a'], ['x', 'a'], [], ['y']]) {
-  rows.set(keys);
-  const widgets = rowWidgets();
-  assert.deepEqual(widgets.map((widget) => widget.label), keys.length ? keys : ['empty']);
-  for (const widget of widgets) {
-    if (original.has(widget.label)) assert.equal(widget, original.get(widget.label));
-  }
-}
-host.destroy(list);
+checkNativeRepeat({ host, runtime, signal, labelOf: (widget) => widget.label,
+  childrenOf(list) {
+    const widgets = [];
+    for (let child = list.getFirstChild(); child; child = child.getNextSibling()) widgets.push(child);
+    return widgets;
+  },
+});
 
 const title = signal('before');
 const iconName = signal('document-save-symbolic');

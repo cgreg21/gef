@@ -10,13 +10,15 @@ import { checkNativeRepeat } from './native-repeat.js';
 export default class RepeatProbe extends Extension {
   enable() {
     const stage = Shell.Global.get().stage;
-    const result = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'gef-native-probe']);
+    const result = GLib.build_filenamev([this.path, 'probe-result']);
+    const deadline = GLib.get_monotonic_time() + 20 * GLib.USEC_PER_SEC;
     // Extension enable can run before the first stage map. Clutter skips
     // allocation of unmapped actors, whose boxes still contain infinity.
     this._task = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 30, () => {
-      if (!stage.is_mapped()) return GLib.SOURCE_CONTINUE;
+      if (!stage.is_mapped() && GLib.get_monotonic_time() < deadline) return GLib.SOURCE_CONTINUE;
       this._task = 0;
       try {
+        if (!stage.is_mapped()) throw new Error(`Unmapped Shell stage: visible=${stage.visible}, size=${stage.width}x${stage.height}`);
         this._check(stage);
         GLib.file_set_contents(result, 'ok');
       } catch (error) {

@@ -69,7 +69,8 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
 
   pipewire >/tmp/gef-pipewire.log 2>&1 &
   pipewire_pid=$!
-  gnome-shell --wayland --devkit &
+  # A persistent output gives headless Shell a stage on which to allocate actors.
+  gnome-shell --wayland --headless --virtual-monitor 1024x768 &
   shell_pid=$!
   cleanup() {
     kill "$shell_pid" "$pipewire_pid" 2>/dev/null || true
@@ -99,7 +100,7 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
 
   check_cycles() {
     local target="$1" extension_info cycle action expected
-    local result="$XDG_RUNTIME_DIR/gef-native-probe"
+    local result="${XDG_DATA_HOME}/gnome-shell/extensions/$target/probe-result"
     for cycle in 1 2; do
       for action in enable disable; do
         expected=ACTIVE

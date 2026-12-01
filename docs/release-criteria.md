@@ -33,8 +33,10 @@ Before publishing a version to the npm `next` channel:
   them. Launch the GTK application and enable/disable the extension twice in
   their respective native environments.
 - Run Kitchen Sink interactions with compiled GTPL: create/edit/filter/delete
-  tasks, edit/save/reload notes, and calculate valid and invalid operands.
-  Use temporary storage for automated note tests.
+  tasks, edit/save/reload notes, calculate valid and invalid operands,
+  open/edit/save text files (including unsaved drafts and external changes),
+  and search/filter recipes with their ingredients and steps.
+  Use temporary storage for automated persistence tests.
 - Pass the experimental native backend's C-to-ELF check when it is included in
   the package. Describe its limits explicitly.
 - Verify that the release tag matches the package version and document breaking

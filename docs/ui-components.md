@@ -6,7 +6,7 @@ Ce guide décrit la bibliothèque UI livrée avec GEF, ses composants natifs, le
 
 ## Démonstrations natives
 
-Le [GEF Kitchen Sink](../packages/examples/kitchen-sink/README.md) est la galerie de référence : une application GTK4 qui monte un template GTPL et réunit les widgets GTK actuellement pris en charge, les contrôles de saisie, les conteneurs Flex/Grid, HeaderBar et Sidebar. Lancez-la avec `npm run build:kitchen-sink`, puis `gjs -m packages/examples/kitchen-sink/kitchen-sink.js`.
+Le [GEF Kitchen Sink](../packages/examples/kitchen-sink/README.md) est la galerie de référence : une application GTK4 qui monte dix écrans GTPL, avec les composants publics, les conteneurs Flex/Grid et cinq exemples d'applications : tâches, notes, calculatrice, éditeur de texte et recettes. Lancez-la avec `npm run kitchen-sink` dans le runtime desktop Node-GTK. Les extensions GNOME Shell utilisent le runtime GJS séparé.
 
 Le [GTK UI Showcase](../packages/examples/ui-showcase/README.md) reste un exemple minimal. La galerie SVG ci-dessous est une planche illustrative, pas une capture d'écran d'exécution.
 

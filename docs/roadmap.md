@@ -10,10 +10,10 @@ Les numéros P0 à P7 regroupent les chantiers ; ils ne constituent pas une séq
 
 1. Valider chaque commit livré sur les jobs Linux, GTK4 et GNOME Shell 51. Les jobs Windows et macOS sont actuellement suspendus ; les validations historiques citées plus bas ne prouvent pas leur fonctionnement continu.
 2. Achever le parcours de distribution depuis le package npm installé et appliquer les [critères de release](release-criteria.md).
-3. Compléter les exemples d'applications et préciser les comportements attendus pour fermer la parité GTK/GJS et les options de layout restantes.
+3. Préciser les comportements attendus pour fermer la parité GTK/GJS et les options de layout restantes ; les cinq exemples d'applications prévus sont maintenant implémentés dans le Kitchen Sink.
 4. Faire progresser le backend C expérimental vers un modèle d'état typé et des bindings dynamiques avant d'envisager la traduction de logique TypeScript.
 
-Les exemples Tasks, Notes et Calculator et le correctif de synchronisation TextBuffer sont implémentés localement. Validation locale du 1er décembre 2026 : 634 tests réussis (`npm test -- --maxWorkers=1 --testTimeout=20000`), lint, vérification des types, build des neuf templates et smoke test interactif Node-GTK des huit écrans. Leur validation distante reste à effectuer après publication d'un commit autorisé sur le dépôt.
+Les exemples Tasks, Notes, Calculator, Text editor et Recipes sont implémentés localement. Validation locale du 1er décembre 2026 : 645 tests réussis dans 56 fichiers (`npm test -- --maxWorkers=1 --testTimeout=20000`), lint, vérification des types, build des onze templates et smoke test interactif Node-GTK des dix écrans, avec de vrais fichiers texte temporaires et des conflits sur disque. La confirmation native de fermeture est compilée et vérifiée par TypeScript ; son dialogue n'est pas piloté par le smoke test. La validation distante reste à effectuer : le compte GitHub actuellement authentifié n'a pas le droit de push sur le dépôt (`permissions.push: false`, vérifié via l'API GitHub).
 
 ## P0 — Stabilisation
 
@@ -116,17 +116,17 @@ Les exemples Tasks, Notes et Calculator et le correctif de synchronisation TextB
 - [x] Simplifier le README principal et celui du Kitchen Sink.
 - [ ] Simplifier les autres guides et harmoniser la documentation.
 - [x] Documenter les limites et les prérequis de chaque runtime (guide docs/runtimes.md).
-- [ ] Ajouter au Kitchen Sink des exemples d'applications complètes, construits avec les composants et les API publiques de GEF :
+- [x] Ajouter au Kitchen Sink cinq exemples d'applications complètes, construits avec les composants et les API publiques de GEF :
   - [x] Liste de tâches : création, modification, suppression, filtres et état terminé. État conservé en mémoire pendant la navigation, validation des titres, annulation de l'édition et liste GTPL à clés stables.
   - [x] Gestionnaire de notes : liste, recherche, édition et sauvegarde locale. Fichier dans le dossier de données utilisateur, remplacement après écriture, refus d'écraser un fichier illisible, conservation des brouillons en cas d'erreur et protection des changements non sauvegardés.
   - [x] Calculatrice : opérations de base, affichage et gestion des erreurs de saisie. Nombres décimaux finis, division par zéro, dépassements numériques et remise à zéro ; aucune évaluation du texte saisi comme du code.
-  - [ ] Éditeur de texte : édition, ouverture/enregistrement de fichiers et état modifié.
-  - [ ] Gestionnaire de recettes : catalogue, recherche, détails, ingrédients et étapes.
-  - [ ] Ajouter d'autres exemples ciblés selon les composants et besoins démontrés (par exemple gestionnaire de favoris, suivi de dépenses ou carnet d'adresses).
-  - [ ] Pour chaque exemple, fournir une interface utilisable, des données de démonstration et l'accès au code TypeScript/GTPL correspondant.
-  - [ ] Garder les exemples indépendants et simples à parcourir depuis la navigation du Kitchen Sink.
-- [x] Partager le catalogue des huit écrans entre le shell et son smoke test ; ajouter les routes `/tasks`, `/notes` et `/calculator`, préserver leur état en navigation et afficher les sources GTPL et TypeScript par onglets.
-- [x] Compiler automatiquement tous les templates du dossier de démonstration ; exécuter les interactions Tasks/Notes/Calculator dans le smoke test Node-GTK, ajouté au job GTK Linux actif. Les règles métier, les erreurs de stockage et la relecture d'un vrai fichier possèdent leurs tests unitaires.
+  - [x] Éditeur de texte : édition, ouverture/enregistrement de fichiers UTF-8 et état modifié. Nouveau document, enregistrement vers un nouveau chemin sans écrasement, restauration du dernier texte enregistré, refus des fichiers binaires/illisibles, conservation du brouillon en cas d'erreur et détection des modifications externes avant remplacement. Chemin saisi explicitement ; sans verrouillage entre processus ni boîte de dialogue de sélection.
+  - [x] Gestionnaire de recettes : catalogue de trois recettes, recherche par titre/ingrédient, catégories, détails, portions, durée, ingrédients et étapes numérotées. Résultats vides explicites et sélection cohérente avec les filtres ; données de démonstration en mémoire.
+  - [x] Pour chaque exemple, fournir une interface utilisable, des données de démonstration et l'accès au code TypeScript/GTPL correspondant.
+  - [x] Garder les exemples indépendants et simples à parcourir depuis la navigation du Kitchen Sink.
+- [ ] Ajouter d'autres exemples ciblés selon les composants et besoins démontrés (par exemple gestionnaire de favoris, suivi de dépenses ou carnet d'adresses).
+- [x] Partager le catalogue des dix écrans entre le shell et son smoke test ; ajouter les routes `/tasks`, `/notes`, `/calculator`, `/editor` et `/recipes`, préserver leur état en navigation et afficher les sources GTPL et TypeScript par onglets. La fermeture protège les changements non enregistrés des notes et du texte.
+- [x] Compiler automatiquement tous les templates du dossier de démonstration ; exécuter les interactions des cinq applications dans le smoke test Node-GTK, ajouté au job GTK Linux actif. Les règles métier, les erreurs de stockage et la relecture de vrais fichiers possèdent leurs tests unitaires.
 
 ## P6 — CLI et distribution
 

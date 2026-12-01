@@ -11,10 +11,11 @@ import {
 import { createKitchenSinkComponents } from './components.js';
 import { createKitchenSinkDemos, type KitchenSinkDemo } from './demos.js';
 import { createNoteStorage, notesFilePath } from './apps/note-storage.js';
+import { createTextFiles } from './apps/text-files.js';
 
 Gtk.init();
 
-const demos = createKitchenSinkDemos(createNoteStorage(notesFilePath()));
+const demos = createKitchenSinkDemos(createNoteStorage(notesFilePath()), createTextFiles());
 
 const host = createGtkRenderHost(Gtk, { api: 'node-gtk' });
 const components = createKitchenSinkComponents();
@@ -140,8 +141,8 @@ window.on('close-request', () => {
     if (closeDialog) { closeDialog.present(); return true; }
     closeDialog = new Gtk.MessageDialog({
       transientFor: window, modal: true,
-      text: 'Discard unsaved notes?',
-      secondaryText: 'Return to Notes to save your changes, or discard them and close.',
+      text: 'Discard unsaved changes?',
+      secondaryText: 'Return to Notes or Text editor to save your changes, or discard them and close.',
       messageType: Gtk.MessageType.WARNING,
       buttons: Gtk.ButtonsType.NONE,
     });

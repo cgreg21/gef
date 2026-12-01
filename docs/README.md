@@ -13,7 +13,7 @@ Use this index to find the guide for each part of the framework.
 
 - [UI components — guide complet](ui-components.md) — catalogue illustré, propriétés, événements, exemples GTPL, conteneurs et compatibilité GTK4/GNOME Shell.
 - [UI layout](ui-layout.md) — Flex, Grid, breakpoints et calculs responsive.
-- [GEF Kitchen Sink](../packages/examples/kitchen-sink/README.md) — galerie GTK4 des widgets et conteneurs GTPL disponibles.
+- [GEF Kitchen Sink](../packages/examples/kitchen-sink/README.md) — galerie GTK4 et cinq applications GTPL : tâches, notes, calculatrice, éditeur de texte et recettes.
 - [GTK UI showcase](../packages/examples/ui-showcase/README.md) — démonstration native GTK4 minimale.
 
 ## Language and compiler

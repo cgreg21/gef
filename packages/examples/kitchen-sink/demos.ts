@@ -14,9 +14,13 @@ import layouts from './demos/layouts.js';
 import tasks from './demos/tasks.js';
 import notes from './demos/notes.js';
 import calculator from './demos/calculator.js';
+import editor from './demos/editor.js';
+import recipes from './demos/recipes.js';
 import { TasksApp } from './apps/tasks.js';
 import { NotesApp, type NoteStorage } from './apps/notes.js';
 import { CalculatorApp } from './apps/calculator.js';
+import { TextEditorApp, type TextFiles } from './apps/text-editor.js';
+import { RecipesApp } from './apps/recipes.js';
 
 export interface KitchenSinkDemo {
   readonly id: string;
@@ -42,8 +46,9 @@ function demo<Context extends object>(
 }
 
 /** Each window owns its models; navigation preserves the mounted demo state. */
-export function createKitchenSinkDemos(storage: NoteStorage): readonly KitchenSinkDemo[] {
+export function createKitchenSinkDemos(storage: NoteStorage, files: TextFiles): readonly KitchenSinkDemo[] {
   const notesApp = new NotesApp(storage);
+  const editorApp = new TextEditorApp(files);
   return [
     demo('overview', 'Overview', overview, {}),
     demo('actions', 'Actions', actions, {}),
@@ -56,5 +61,10 @@ export function createKitchenSinkDemos(storage: NoteStorage): readonly KitchenSi
       hasUnsavedChanges: () => notesApp.dirty,
     },
     demo('calculator', 'Calculator', calculator, new CalculatorApp(), ['apps/calculator.ts']),
+    {
+      ...demo('editor', 'Text editor', editor, editorApp, ['apps/text-editor.ts', 'apps/text-files.ts']),
+      hasUnsavedChanges: () => editorApp.dirty,
+    },
+    demo('recipes', 'Recipes', recipes, new RecipesApp(), ['apps/recipes.ts']),
   ];
 }

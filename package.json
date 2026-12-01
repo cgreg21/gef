@@ -26,9 +26,10 @@
     "build:kitchen-sink": "npm run build && node scripts/build-kitchen-sink.mjs",
     "kitchen-sink": "npm run build:kitchen-sink && node --import node-gtk/register dist/examples/kitchen-sink/kitchen-sink.js",
     "test:node-gtk:availability": "node --import node-gtk/register tests/node-gtk/availability.mjs",
+    "test:packed": "node tests/packaging/packed-consumer.mjs",
     "lint": "eslint .",
     "test:kitchen-sink": "npm run build:kitchen-sink && node --import node-gtk/register tests/node-gtk/kitchen-sink-smoke.mjs",
-    "test:gnome:generated": "npm run build && bash scripts/test-generated-gnome-extension-51.sh",
+    "test:gnome:generated": "npm run build && npm run test:packed -- extension",
     "benchmark": "npm run build && node scripts/benchmark-runtime.mjs"
   },
   "devDependencies": {
@@ -49,6 +50,7 @@
   "files": [
     "dist",
     "scripts/package-appimage.mjs",
+    "scripts/package-shell.mjs",
     "scripts/package-app.mjs",
     "scripts/package-windows.mjs",
     "scripts/package-macos.mjs"
@@ -72,6 +74,7 @@
     },
     "./scripts/package-app.mjs": "./scripts/package-app.mjs",
     "./scripts/package-appimage.mjs": "./scripts/package-appimage.mjs",
+    "./scripts/package-shell.mjs": "./scripts/package-shell.mjs",
     "./scripts/package-windows.mjs": "./scripts/package-windows.mjs",
     "./scripts/package-macos.mjs": "./scripts/package-macos.mjs"
   },

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { access, readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { runGenerate } from './commands/generate.js';
@@ -41,8 +42,16 @@ const defaultIO: CliIO = {
     return nested.flat();
   },
   run: (command, args) => {
-    const result = spawnSync(command, [...args], { encoding: 'utf8' });
-    return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+    let executable = command;
+    let argv = [...args];
+    if (process.platform === 'win32' && (command === 'npm' || command === 'npx')) {
+      const npmPath = process.env.npm_execpath;
+      const bin = npmPath && basename(npmPath) === 'npm-cli.js' ? dirname(npmPath) : resolve(dirname(process.execPath), 'node_modules/npm/bin');
+      executable = process.execPath;
+      argv = [resolve(bin, `${command}-cli.js`), ...argv];
+    }
+    const result = spawnSync(executable, argv, { encoding: 'utf8' });
+    return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}` };
   },
   stdout: (message) => process.stdout.write(`${message}\n`),
   stderr: (message) => process.stderr.write(`${message}\n`),
@@ -115,6 +124,6 @@ export async function runCli(args: readonly string[] = process.argv.slice(2), io
   return 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   runCli().then((code) => { process.exitCode = code; });
 }

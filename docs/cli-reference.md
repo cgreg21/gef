@@ -142,7 +142,13 @@ Runs the current project's `npm test` script.
 ### `gef package`
 
 For either configured project type, runs its `npm run package` script when
-present. The generated GNOME Shell extension project creates the EGO-compatible `<uuid>.shell-extension.zip`; this package is Linux/GNOME-specific and is not a macOS or Windows application. A generated Node-GTK application uses the native build host: Linux creates a portable Node-GTK bundle, `.tar.gz` and AppImage (requires `linuxdeploy`); Windows creates a self-contained `.zip` with `node.exe` and the GTK DLL/typelib runtime shipped by the Node-GTK Windows prebuilt; macOS creates a self-contained `.app` and `.dmg` by collecting Homebrew GTK4/libadwaita runtime libraries and typelibs. Build each target on its native OS; cross-compilation is not supported. The macOS app is unsigned and still needs Developer ID signing and notarization for public distribution. The project's `bundle` configuration supports `name`, `id`, `entry` and an optional `icon` path. Without a project config, the GEF repository
+present. The generated GNOME Shell extension creates the EGO-compatible `<uuid>.shell-extension.zip` on Linux. For desktop apps, the packager comes from the installed framework and uses the project's `bundle` settings (`name`, `id`, compiled `entry` under `dist`, optional `icon`). Build each target on its native OS:
+
+- Linux: creates a `.tar.gz` and an AppImage under `dist` with the app, Node.js, installed modules and optional assets. Build with `tar` and `linuxdeploy` on `PATH` (or set `LINUXDEPLOY` to its executable). Both formats target Linux hosts with compatible GTK4/libadwaita libraries and typelibs; GTK-free hosts are not validated.
+- Windows: creates a ZIP with Node.js and the GTK DLLs and typelibs supplied by the Node-GTK Windows prebuilt.
+- macOS: creates an unsigned `.app` and `.dmg` using Homebrew GTK dependencies. Public distribution still requires Developer ID signing and notarization.
+
+Without a project config, the GEF repository
 fallback runs `npm run build` followed by `npm run package:example`.
 
 ### `gef watch`

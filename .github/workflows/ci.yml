@@ -43,6 +43,7 @@ jobs:
       - name: Validate platform packager syntax
         run: |
           node --check scripts/package-app.mjs
+          node --check scripts/package-shell.mjs
           node --check scripts/package-appimage.mjs
           node --check scripts/package-windows.mjs
           node --check scripts/package-macos.mjs
@@ -55,12 +56,16 @@ jobs:
         run: npm run package:example
       - name: Verify npm package manifest and contents
         run: |
+          mkdir -p "$RUNNER_TEMP/gef-candidate"
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process';
-          import { readFileSync } from 'node:fs';
+          import { readFileSync, renameSync } from 'node:fs';
+          import { join } from 'node:path';
 
           const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
-          const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { encoding: 'utf8' }))[0];
+          const output = join(process.env.RUNNER_TEMP, 'gef-candidate');
+          const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', output], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }))[0];
+          renameSync(join(output, packed.filename), join(output, 'gef.tgz'));
           const files = new Set(packed.files.map((file) => file.path));
           const required = [
             'dist/cli/src/index.js',
@@ -81,43 +86,38 @@ jobs:
           if (manifest.bin?.gef !== 'dist/cli/src/index.js') {
             throw new Error('The gef executable is missing or points to the wrong file.');
           }
-          for (const entry of ['.', './compiler', './runtime']) {
+          for (const entry of ['.', './compiler', './runtime', './ui']) {
             const target = manifest.exports?.[entry];
             if (!target?.import || !target?.types) throw new Error(`Missing ESM or type export: ${entry}`);
             for (const path of [target.import, target.types]) {
               if (!files.has(path.replace(/^\.\//, ''))) throw new Error(`Package export is absent from tarball: ${path}`);
             }
           }
-          for (const entry of ['./scripts/package-app.mjs', './scripts/package-appimage.mjs', './scripts/package-windows.mjs', './scripts/package-macos.mjs']) {
+          const packagers = ['scripts/package-app.mjs', 'scripts/package-shell.mjs', 'scripts/package-appimage.mjs', 'scripts/package-windows.mjs', 'scripts/package-macos.mjs'];
+          for (const entry of packagers.map((path) => './' + path)) {
             if (!files.has(manifest.exports?.[entry]?.slice(2))) throw new Error(`Packager export is absent from tarball: ${entry}`);
           }
           for (const path of required) {
             if (!files.has(path)) throw new Error(`Required npm package file is missing: ${path}`);
           }
           for (const path of files) {
-            if (/^(?:packages|scripts|tests|node_modules)\//.test(path) && !['scripts/package-appimage.mjs', 'scripts/package-app.mjs', 'scripts/package-windows.mjs', 'scripts/package-macos.mjs'].includes(path)) {
+            if (/^(?:packages|scripts|tests|node_modules)\//.test(path) && !packagers.includes(path)) {
               throw new Error(`Development-only file leaked into npm package: ${path}`);
             }
           }
           console.log(`Verified ${packed.name}@${packed.version}: ${files.size} files`);
           NODE
-      - name: Test packed package installation and npx executable
-        shell: bash
-        run: |
-          npm pack --pack-destination "$RUNNER_TEMP"
-          PACKAGE_TARBALL="$(find "$RUNNER_TEMP" -maxdepth 1 -name '*.tgz' -print -quit)"
-          test -n "$PACKAGE_TARBALL"
-          TEST_DIR="$(mktemp -d)"
-          cd "$TEST_DIR"
-          npm init -y
-          npm install "$PACKAGE_TARBALL" --no-audit --no-fund
-          ./node_modules/.bin/gef --help
-          node --input-type=module -e "await import('gnome-extension-framework'); await import('gnome-extension-framework/runtime')"
-          npx --yes --package "$PACKAGE_TARBALL" gef --help
-
+      - name: Install candidate and build both generated projects
+        run: npm run test:packed -- build "$RUNNER_TEMP/gef-candidate/gef.tgz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gef-candidate
+          path: ${{ runner.temp }}/gef-candidate/gef.tgz
+          if-no-files-found: error
 
   # Temporarily paused; re-enable by removing this condition.
   windows:
+    needs: quality
     if: false
     name: Windows CLI checks
     runs-on: windows-latest
@@ -139,9 +139,16 @@ jobs:
           npm run test:kitchen-sink
       - name: Package and launch standalone Windows application
         run: node tests/packaging/windows-smoke.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: gef-candidate
+          path: ${{ runner.temp }}/gef-candidate
+      - name: Launch generated application from the candidate ZIP
+        run: npm run test:packed -- desktop "$env:RUNNER_TEMP/gef-candidate/gef.tgz"
 
   # Temporarily paused; re-enable by removing this condition.
   macos:
+    needs: quality
     if: false
     name: macOS standalone application package
     runs-on: macos-latest
@@ -161,14 +168,25 @@ jobs:
         run: npm run check
       - name: Build and launch standalone macOS application
         run: node tests/packaging/macos-smoke.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: gef-candidate
+          path: ${{ runner.temp }}/gef-candidate
+      - name: Launch generated application from the candidate DMG
+        run: npm run test:packed -- desktop "$RUNNER_TEMP/gef-candidate/gef.tgz"
 
   gnome-shell-51:
+    needs: quality
     name: Generated extension on GNOME Shell 51
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: gef-candidate
+          path: ${{ runner.temp }}/gef-candidate
       - name: Run generated extension in Fedora 45
         run: |
           container=gef-gnome-shell-51
@@ -188,6 +206,7 @@ jobs:
 
           docker run --detach --name "$container" --privileged --cgroupns=host \
             --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "$RUNNER_TEMP/gef-candidate:/candidate:ro" \
             --volume /sys/fs/cgroup:/sys/fs/cgroup:rw \
             --tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
             --workdir /workspace \
@@ -212,15 +231,20 @@ jobs:
           docker exec "$container" useradd --create-home --uid "$(id -u)" ci
           docker exec "$container" loginctl enable-linger ci
           docker exec "$container" chown -R ci:ci /workspace
-          docker exec --user ci "$container" bash -lc "cd /workspace && npm install --ignore-scripts --no-audit --no-fund && npm run test:gnome:generated"
+          docker exec --user ci "$container" bash -lc "cd /workspace && npm install --ignore-scripts --no-audit --no-fund && npm run test:gnome:generated -- /candidate/gef.tgz"
 
   gtk-integration:
+    needs: quality
     name: GTK4 and libadwaita integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: gef-candidate
+          path: ${{ runner.temp }}/gef-candidate
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -244,3 +268,12 @@ jobs:
         run: node tests/gtk4/gtk-c-backend-smoke.mjs
       - name: Execute generated application component with Node-GTK
         run: GTK_A11Y=none xvfb-run -a node --import node-gtk/register tests/node-gtk/generated-app-smoke.mjs
+      - name: Install linuxdeploy for AppImage packaging
+        run: |
+          curl --fail --location --retry 3 https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage -o "$RUNNER_TEMP/linuxdeploy"
+          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  $RUNNER_TEMP/linuxdeploy" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/linuxdeploy"
+      - name: Package candidate desktop app and open both extracted Linux distributions
+        env:
+          LINUXDEPLOY: ${{ runner.temp }}/linuxdeploy
+        run: xvfb-run -a npm run test:packed -- desktop "$RUNNER_TEMP/gef-candidate/gef.tgz"

@@ -63,7 +63,9 @@ npm start
 gef package
 ```
 
-This creates an Angular-inspired `src/app/` root with a decorated `AppComponent`, its GTPL template, component stylesheet and `app.config.ts`. Feature code has dedicated `components/`, `directives/`, `pipes/`, `services/`, `models/`, `assets/` and `styles/` directories. `src/main.ts` bootstraps the decorated root component through GEF's component lifecycle using the Node-GTK renderer. The generated `build` script compiles the component template with GEF, then compiles TypeScript. Both project types use `mountDecoratedComponent()` so the runtime reads `@Component` metadata instead of repeating input, output and host-binding declarations in the bootstrap. Node-GTK remains a separate runtime from GJS extensions. Its `package.json` also configures the portable bundle name, reverse-DNS application ID, compiled entry point and GTK 4 target. Node-GTK 4 runs with `node --import node-gtk/register`; install the native GTK4 and libadwaita libraries required by your platform. `gef package` runs the generated `npm run package` script, which builds the app and delegates to `node-gtk bundle`. The upstream portable bundler currently targets Linux.
+The generated `src/app/` contains the decorated root component, its GTPL template, stylesheet and router configuration. `src/main.ts` mounts that component using the Node-GTK renderer. `npm run build` compiles GTPL and TypeScript; `npm start` starts the app with `node --import node-gtk/register`. Install GTK4 and libadwaita for your platform.
+
+`npm run package` builds the app and calls the platform packager from the installed GEF package. See [the CLI reference](cli-reference.md#gef-package) for the Linux tarball/AppImage, Windows ZIP and macOS DMG prerequisites. GNOME Shell extensions use their own GJS bootstrap and packaging pipeline.
 ## 3. Build and package
 
 The starter project defines its own build and package scripts. Run:

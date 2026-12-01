@@ -42,9 +42,19 @@ Before publishing a version to the npm `next` channel:
 - Verify that the release tag matches the package version and document breaking
   changes, prerequisites and known limitations before publishing.
 
-Repository-based generation tests and package-install smoke tests each cover
-part of this chain. Treat the full installed-package workflow as a release gate
-until a single end-to-end job proves it.
+The quality job packs one candidate, checks its manifest, and installs it into a
+bootstrap project and both generated projects outside the checkout. The tests
+compare npm's recorded SHA-512 integrity with the candidate bytes, import all
+four public entry points, require real CLI help output and check the compiled
+entry and template. The build-only check skips native installation scripts.
+
+The GTK and Fedora jobs download that same archive. The GTK job runs the
+installed `gef package`, extracts the tarball and AppImage, and waits for each
+packaged application to display its window and close. The Fedora job runs the
+installed CLI, runs `ego-check` on the extracted ZIP and installs it for two real
+enable/disable cycles. All three jobs must pass for the release commit.
+Running on a host with GTK installed does not prove a distribution contains
+every native library or works on a clean GTK-free host.
 
 ## Leaving alpha
 
@@ -74,11 +84,18 @@ documentation make that status clear.
 
 ```sh
 npm run check
+npm run test:packed
 npm run build:kitchen-sink
 npm run test:node-gtk:availability
 node --import node-gtk/register tests/node-gtk/kitchen-sink-smoke.mjs
 ```
 
 On Linux without a display, run the final command under `xvfb-run -a`.
+`npm run test:packed` builds and packs a candidate by default. `-- exports`
+checks the four public library entry points without running the CLI. To test a
+specific tarball, pass `-- build /path/to/gef.tgz`. Use `-- desktop` for native
+desktop packaging (on Linux: GTK4, libadwaita, tar, linuxdeploy and a display
+or Xvfb); use `npm run test:gnome:generated -- /path/to/gef.tgz` on the Fedora
+reference host. Temporary consumer projects are removed on success or failure.
 GTK, GNOME Shell, packaging and npm-artifact checks require their own environments;
 a successful TypeScript test run does not replace them.

@@ -62,7 +62,7 @@ public GitHub repository through OIDC.
 
 1. Update the `package.json` version and add the corresponding entry to
    `CHANGELOG.md`.
-2. Run `npm run check`, `npm run build` and `npm run package:example`.
+2. Run `npm run check`, `npm run build`, `npm run package:example` and `npm run test:packed`. The [release criteria](release-criteria.md) describe how to test the same archive with the native GTK and GNOME jobs.
 3. Push the version change to `main` and wait for every CI job to pass. For
    alpha candidates, also run `npm run test:gnome` on a GNOME Shell 51 host
    before creating the release.

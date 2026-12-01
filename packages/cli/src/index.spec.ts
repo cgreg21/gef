@@ -167,9 +167,7 @@ describe('GEF CLI', () => {
     expect(config.projects['hello-world']).toMatchObject({ projectType: 'extension', sourceRoot: 'src', entryPoint: 'src/extension.ts' });
     expect(writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.gtpl')))?.content).toContain('<StButton');
     const packageScript = writes.find((item) => item.path.endsWith(join('scripts', 'package.mjs')))?.content ?? '';
-    expect(packageScript).toContain("import { spawnSync } from 'node:child_process'");
-    expect(packageScript).toContain("process.platform !== 'linux'");
-    expect(packageScript).not.toContain("await import('node:child_process')");
+    expect(packageScript).toContain('gnome-extension-framework/scripts/package-shell.mjs');
     expect(extension).toContain('Do NOT upload to extensions.gnome.org');
     expect(directories).toContain(resolve('out/src'));
     expect(directories).toContain(resolve('out/src/app'));
@@ -275,14 +273,14 @@ describe('GEF CLI', () => {
     expect(base.errors[0]).toContain('Invalid project configuration');
   });
 
-  it('packages Node-GTK applications with the node-gtk bundler', async () => {
+  it('runs the package script declared by a Node-GTK project', async () => {
     const base = createIO('');
     const io: CliIO = {
       ...base.io,
       readFile: async (path) => path.endsWith('gef.json')
         ? JSON.stringify({ version: 1, defaultProject: 'app', projects: { app: { projectType: 'application', root: '.', sourceRoot: 'src', entryPoint: 'src/main.ts', outputPath: 'dist' } } })
         : path.endsWith('package.json')
-          ? JSON.stringify({ scripts: { package: 'node-gtk bundle' } })
+          ? JSON.stringify({ scripts: { package: 'npm run build && node scripts/package.mjs' } })
           : '',
     };
     expect(await runCli(['package'], io)).toBe(0);

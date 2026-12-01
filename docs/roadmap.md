@@ -9,7 +9,7 @@ Cette roadmap présente les priorités du framework. Les cases cochées correspo
 Les numéros P0 à P7 regroupent les chantiers ; ils ne constituent pas une séquence de livraison stricte. Priorités restantes :
 
 1. Valider chaque commit livré sur les jobs Linux, GTK4 et GNOME Shell 51. Les jobs Windows et macOS sont actuellement suspendus ; les validations historiques citées plus bas ne prouvent pas leur fonctionnement continu.
-2. Achever le parcours de distribution depuis le package npm installé et appliquer les [critères de release](release-criteria.md).
+2. Faire passer les contrôles du même paquet npm installé sur les hôtes Linux GTK4 et GNOME Shell 51, puis appliquer les [critères de release](release-criteria.md).
 3. Préciser les comportements attendus pour fermer la parité GTK/GJS et les options de layout restantes ; les cinq exemples d'applications prévus sont maintenant implémentés dans le Kitchen Sink.
 4. Faire progresser le backend C expérimental vers un modèle d'état typé et des bindings dynamiques avant d'envisager la traduction de logique TypeScript.
 
@@ -147,6 +147,11 @@ Les exemples Tasks, Notes, Calculator, Text editor et Recipes sont implémentés
 - [x] Améliorer la validation de configuration et les messages d'erreur.
   Validation stricte de `gef.json` et tests des cas invalides ajoutés ; fixture de packaging réaligné sur le schéma requis (CI `45434415606`, quatre jobs réussis).
 - [ ] Vérifier les packages npm et les distributions autonomes sur leurs plateformes natives.
+  Validation locale du 1er décembre 2026 pour cette passe : 645 tests réussis, lint, types et `gef build` réussis. `npm run test:packed -- exports` exerce les quatre entrées publiques depuis une installation neuve ; `ego-check` accepte le dossier préparé de l'extension générée (25 fichiers, aucun avertissement).
+- [x] Ajouter un test consommateur hors du dépôt : contrôle de l'intégrité SHA-512 après installation, utilisation des quatre exports publics et génération des deux projets par la CLI installée. Les jobs natifs récupèrent la même archive que le job qualité.
+- [x] Corriger la résolution de l'exécutable CLI installé par lien symbolique et des scripts d'empaquetage du framework. GEF prépare les distributions Linux sans la commande `node-gtk bundle`, absente de Node-GTK 4.1.1 ; le tarball et l'AppImage embarquent Node et les modules installés et ciblent un hôte avec GTK4/libadwaita.
+- [x] Préparer l'extension dans un dossier temporaire sans modifier le build : embarquer le runtime et les modules partagés sans `.d.ts` ni source maps, réécrire les imports et appliquer `ego-check` au contenu du ZIP dans le job Fedora.
+- [ ] Obtenir une exécution verte du candidat : ouverture des deux distributions Linux extraites et deux cycles d'activation de l'extension dans GNOME Shell 51. Les jobs ZIP Windows et DMG macOS restent suspendus. Le contrôle local Windows installe le paquet et vérifie ses exports ; la stratégie de groupe bloque le lanceur npm dans le projet temporaire avant la génération. Une fenêtre GTK de contrôle a bien été détectée et fermée localement ; cela ne valide pas un paquet natif.
 - [x] Définir les critères de publication alpha et de sortie de l'alpha, les plateformes concernées et les preuves requises dans [les critères de release](release-criteria.md).
 - [ ] Satisfaire les critères de sortie de l'alpha et préparer une version stable ; la définition des critères ne vaut pas validation.
 

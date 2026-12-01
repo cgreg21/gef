@@ -16,6 +16,12 @@ const alignments = ['fill', 'start', 'end', 'center', 'baseline'] as const;
 const margins = ['marginTop', 'marginBottom', 'marginStart', 'marginEnd'] as const;
 const booleanValues = ['true', 'false'];
 
+/** Native element names accepted by the static GTK4 C backend. */
+export const GTK_NATIVE_ELEMENTS = [
+  'GtkBox', 'GtkGrid', 'GtkScrolledWindow', 'GtkLabel',
+  'GtkButton', 'GtkEntry', 'GtkCheckButton', 'GtkSeparator',
+] as const;
+
 function cString(value: string): string {
   return JSON.stringify(value).replace(/\\u2028/g, '\\u2028').replace(/\\u2029/g, '\\u2029');
 }
@@ -132,7 +138,7 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
   const commonProperties = [...margins, 'halign', 'valign', 'visible'];
 
   function emitElement(element: UiElement, parent?: { id: string; component: string }, position?: { row: number; column: number; rowSpan: number; columnSpan: number }): string | undefined {
-    if (!['GtkBox', 'GtkGrid', 'GtkScrolledWindow', 'GtkLabel', 'GtkButton', 'GtkEntry', 'GtkCheckButton', 'GtkSeparator'].includes(element.component)) {
+    if (!(GTK_NATIVE_ELEMENTS as readonly string[]).includes(element.component)) {
       report(`Unsupported GTK element "${element.component}".`);
       return undefined;
     }
@@ -152,13 +158,14 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
     if (element.component === 'GtkScrolledWindow') {
       lines.push(`GtkWidget *${id} = gtk_scrolled_window_new();`);
       const policies = ['never', 'automatic', 'always', 'external'];
-      for (const name of ['hscrollbarPolicy', 'vscrollbarPolicy'] as const) {
+      const scrollbarPolicies = (['hscrollbarPolicy', 'vscrollbarPolicy'] as const).map((name) => {
         const value = staticProperty(element, name) ?? 'automatic';
         if (!policies.includes(value)) {
           report(`GtkScrolledWindow ${name} must be one of: ${policies.join(', ')}; received "${value}".`);
         }
-        lines.push(`gtk_scrolled_window_set_${name === 'hscrollbarPolicy' ? 'h' : 'v'}scrollbar_policy(GTK_SCROLLED_WINDOW(${id}), GTK_POLICY_${policies.includes(value) ? value.toUpperCase() : 'AUTOMATIC'});`);
-      }
+        return `GTK_POLICY_${policies.includes(value) ? value.toUpperCase() : 'AUTOMATIC'}`;
+      });
+      lines.push(`gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(${id}), ${scrollbarPolicies[0]}, ${scrollbarPolicies[1]});`);
       for (const name of ['minContentWidth', 'minContentHeight'] as const) {
         const value = staticProperty(element, name);
         if (value === undefined) continue;

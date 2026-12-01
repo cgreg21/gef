@@ -40,6 +40,28 @@ gef compile src/view.gtpl dist/view.js
 The generated module exports the render function. The extension must supply
 the runtime and native renderer when mounting generated output.
 
+### `gef compile-native <view.gtpl> [output-file]`
+
+Compiles a static GTPL view to a GTK4 native executable on Linux. Requires
+GTK4 development files, `pkg-config` and a C compiler. Without an output path,
+the executable is written beside the template, without its `.gtpl` suffix.
+
+Supported elements are `GtkBox`, `GtkGrid`, `GtkScrolledWindow`, `GtkLabel`,
+`GtkButton`, `GtkEntry`, `GtkCheckButton` and `GtkSeparator`. Property bindings
+must evaluate to supported compile-time constants. Runtime bindings, references
+and control-flow blocks are rejected. This command does not compile TypeScript
+application logic.
+
+```sh
+gef compile-native src/view.gtpl dist/my-app
+gef compile-native src/view.gtpl dist/my-app --native-source src/callbacks.c --callback save=gef_on_save
+```
+
+Repeat `--native-source` to link C sources and `--callback method=symbol` to
+connect zero-argument `GtkButton` handlers such as `this.save()` to C callbacks.
+See the [native compiler guide](typescript-compiler.md#gtk4-native-c-backend-experimental)
+for supported properties and the callback signature.
+
 ### `gef styles <input.scss> [output.css]`
 
 Compiles SCSS with Sass, then validates the resulting stylesheet against the

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compileGtplToUiIr, emitGtkC } from '../../dist/compiler/src/index.js';
 
-const ir = compileGtplToUiIr(`
+const template = `
   <GtkBox orientation="vertical" spacing="8" marginTop="12" halign="center">
     <GtkLabel label="GEF native C smoke test" marginStart="4" />
     <GtkButton label="Compile" visible="true" (clicked)="this.save()" />
@@ -16,7 +16,8 @@ const ir = compileGtplToUiIr(`
       <GtkEntry text="Native" row="0" column="1" />
     </GtkGrid>
   </GtkBox>
-`);
+`;
+const ir = compileGtplToUiIr(template);
 assert.equal(ir.success, true, 'The GTK template must compile to UI IR.');
 
 const generated = emitGtkC(ir.nodes, { callbacks: { save: 'gef_on_save' } });
@@ -57,6 +58,17 @@ try {
   }
   assert.match(symbols.stdout, /\bT gef_on_save\b/, 'The native callback implementation must be linked into the executable.');
   assert.deepEqual([...binary.subarray(0, 4)], [0x7f, 0x45, 0x4c, 0x46], 'The output must be an ELF executable.');
+  const templatePath = join(directory, 'view.gtpl');
+  const cliBinaryPath = join(directory, 'gef-cli-generated');
+  await writeFile(templatePath, template, 'utf8');
+  const cli = spawnSync(process.execPath, [
+    'dist/cli/src/index.js', 'compile-native', templatePath, cliBinaryPath,
+    '--native-source', callbackPath, '--callback', 'save=gef_on_save',
+  ], { encoding: 'utf8' });
+  assert.ifError(cli.error);
+  assert.equal(cli.status, 0, cli.stderr || cli.stdout);
+  const cliBinary = await readFile(cliBinaryPath);
+  assert.deepEqual([...cliBinary.subarray(0, 4)], [0x7f, 0x45, 0x4c, 0x46], 'The CLI must compile the supported widgets into an ELF executable.');
   process.stdout.write('GTK4 C backend linked a native button callback into a valid ELF executable.\n');
 } finally {
   await rm(directory, { recursive: true, force: true });

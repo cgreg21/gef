@@ -188,13 +188,19 @@ Le job GNOME utilise Fedora 45 avec systemd, Mutter devkit et GNOME Shell 51. Il
 - [x] Étendre le backend GTK4 C aux propriétés statiques communes (`marginTop/Bottom/Start/End`, `halign`, `valign`, `visible`) ; valider les valeurs et compiler le code généré avec GTK4.
 
 - [x] Add the GTK4 native compilation API: generate C from the shared UI IR, resolve GTK4 flags with pkg-config and invoke a native C compiler without a shell.
-- [x] Extend the static GTK backend with native `GtkEntry` and `GtkCheckButton` widgets, including validated text, placeholder, editable, visibility and active properties.\n- [x] Emit GTPL property bindings made only of supported compile-time constants (literals, unary/binary operators and conditional expressions); reject runtime identifiers and unsupported expression forms explicitly.\n- [ ] Extend the native backend from literal property bindings to typed expressions and runtime bindings.
+- [x] Extend the static GTK backend with native `GtkEntry` and `GtkCheckButton` widgets, including validated text, placeholder, editable, visibility and active properties.
+- [x] Emit GTPL property bindings made only of supported compile-time constants (literals, unary/binary operators and conditional expressions); reject runtime identifiers and unsupported expression forms explicitly.
+- [ ] Extend the native backend from literal property bindings to typed expressions and runtime bindings.
 - [x] Connect `GtkButton (clicked)` to an explicitly mapped external C callback; support zero-argument `this.method()` handlers, validate C symbols, link caller-provided native sources and reject unsupported handler expressions. TypeScript method bodies are not translated to C.
 - [x] Add a CLI entry point for compiling a GTK UI project to a native executable.
 - [x] Add static `GtkGrid` support with validated child `row`, `column`, `rowSpan` and `columnSpan` placement; compile the generated grid in the GTK4 ELF smoke test.
 
-- [x] Add `gef compile-native <view.gtpl> [output-file]` to compile validated static GTK4 GTPL views through the native GTK compiler API. The command reports GTPL/native diagnostics and defaults the output path to the template filename without its extension.\n- [x] Expose native C callback linking from the CLI with repeatable `--native-source` and `--callback method=symbol` options; validate option syntax and duplicate mappings in CLI tests.
+- [x] Add `gef compile-native <view.gtpl> [output-file]` to compile validated static GTK4 GTPL views through the native GTK compiler API. The command reports GTPL/native diagnostics and defaults the output path to the template filename without its extension.
+- [x] Expose native C callback linking from the CLI with repeatable `--native-source` and `--callback method=symbol` options; validate option syntax and duplicate mappings in CLI tests.
 
 - [x] Add static GTK4 `GtkSeparator` support with validated horizontal/vertical orientation, unit tests and GTK4 C-to-ELF integration coverage.
 
 - [x] Add static GTK4 `GtkScrolledWindow` support with one child, validated scrollbar policies and minimum content dimensions; cover generated C with unit and GTK4 ELF smoke tests.
+
+- [x] Aligner la validation stricte de `gef compile-native` sur les huit widgets du backend via une liste commune exportée (`GTK_NATIVE_ELEMENTS`) ; ajouter des régressions CLI avec génération C réelle pour Grid, Separator et ScrolledWindow, et documenter la commande dans l'aide et les guides. Le smoke test GTK4 compile également la même vue via la CLI en ELF avec un callback C lié. Validation du commit à vérifier en CI.
+- [x] Corriger la génération C de ScrolledWindow : utiliser `gtk_scrolled_window_set_policy()` pour les deux axes au lieu de setters inexistants dans GTK4 ; couvrir les valeurs explicites et par défaut. Validation native du commit à vérifier en CI.

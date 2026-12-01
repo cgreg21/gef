@@ -1,9 +1,8 @@
 import { basename, dirname, resolve } from 'node:path';
-import { compileGtplToUiIr, compileGtkNative } from '../../../compiler/src/index.js';
+import { compileGtplToUiIr, compileGtkNative, GTK_NATIVE_ELEMENTS } from '../../../compiler/src/index.js';
 import { formatDiagnostic } from '../validation.js';
 import type { CliIO } from '../index.js';
 
-const nativeElements = ['GtkBox', 'GtkLabel', 'GtkButton', 'GtkEntry', 'GtkCheckButton'];
 const usage = 'Usage: gef compile-native <view.gtpl> [output-file] [--native-source file.c] [--callback method=symbol]';
 
 export async function runCompileNative(
@@ -45,7 +44,7 @@ export async function runCompileNative(
     return 2;
   }
 
-  const ir = compileGtplToUiIr(source, { strictComponents: true, nativeElements });
+  const ir = compileGtplToUiIr(source, { strictComponents: true, nativeElements: GTK_NATIVE_ELEMENTS });
   for (const diagnostic of ir.diagnostics) io.stderr(formatDiagnostic(source, input, diagnostic));
   if (!ir.success) return 1;
 

@@ -54,6 +54,7 @@ Usage:
   gef check <template.gtpl>
   gef compile <template.gtpl> [output.js]
   gef compile-ts [tsconfig.json] [--project tsconfig.json] [--out-dir directory]
+  gef compile-native <view.gtpl> [output-file] [--native-source file.c] [--callback method=symbol]
   gef styles <input.scss> [output.css]
   gef new <project-name> [directory] [--type application|extension]
   gef generate component <Name> [directory]
@@ -72,6 +73,7 @@ Commands:
   check      Parse, lower and validate a GTPL template.
   compile    Emit a JavaScript render-function module.
   compile-ts Compile a TypeScript project and report type diagnostics.
+  compile-native Compile a static GTK4 view to a native executable (experimental).
   styles     Compile SCSS and validate GNOME theme CSS compatibility.
   new        Create a Node-GTK application or GNOME Shell extension project.
   generate   Generate a component, directive, service or pipe.

@@ -6,7 +6,7 @@ vi.mock('../../../compiler/src/index.js', async (importOriginal) => {
   return { ...actual, compileGtkNative: vi.fn() };
 });
 
-import { compileGtkNative } from '../../../compiler/src/index.js';
+import { compileGtkNative, emitGtkC } from '../../../compiler/src/index.js';
 import { runCompileNative } from './compile-native.js';
 
 const compile = vi.mocked(compileGtkNative);
@@ -26,7 +26,7 @@ function createIO(source = '<GtkLabel label="Hello" />') {
 }
 
 describe('gef compile-native', () => {
-  beforeEach(() => compile.mockReset());
+  beforeEach(() => { compile.mockReset(); });
 
   it('compiles a static GTK template to the requested executable path', async () => {
     compile.mockResolvedValue({ success: true, outputFile: '/tmp/demo', diagnostics: [] });
@@ -47,6 +47,31 @@ describe('gef compile-native', () => {
 
     expect(await runCompileNative(['view.gtpl'], io)).toBe(0);
     expect(compile.mock.calls[0]?.[1].outputFile).toBe(resolve('view'));
+  });
+
+  it.each([
+    ['<GtkGrid><GtkLabel row="1" column="2" label="Cell" /></GtkGrid>', 'gtk_grid_attach'],
+    ['<GtkSeparator orientation="vertical" />', 'gtk_separator_new'],
+    ['<GtkScrolledWindow minContentWidth="240"><GtkLabel label="Content" /></GtkScrolledWindow>', 'gtk_scrolled_window_set_child'],
+  ])('passes supported native template %s through strict validation and C generation', async (source, nativeCall) => {
+    compile.mockImplementation(async (nodes, options) => {
+      const generated = emitGtkC(nodes);
+      expect(generated.source).toContain(nativeCall);
+      return { success: generated.success, outputFile: options.outputFile, diagnostics: generated.diagnostics };
+    });
+    const { io, errors } = createIO(source);
+
+    expect(await runCompileNative(['view.gtpl'], io)).toBe(0);
+    expect(compile).toHaveBeenCalledOnce();
+    expect(errors).toHaveLength(0);
+  });
+
+  it('rejects widgets unsupported by the native backend before compilation', async () => {
+    const { io, errors } = createIO('<GtkCalendar />');
+
+    expect(await runCompileNative(['view.gtpl'], io)).toBe(1);
+    expect(compile).not.toHaveBeenCalled();
+    expect(errors.length).toBeGreaterThan(0);
   });
 
   it('rejects invalid GTPL before invoking the native compiler', async () => {

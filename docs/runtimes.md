@@ -87,6 +87,12 @@ npm run test:kitchen-sink
 
 Les jobs Linux, GTK4 et GNOME Shell 51 sont actifs. Les jobs Windows et macOS sont actuellement suspendus dans la CI ; leurs anciens résultats ne constituent pas une validation des changements récents. Un test de packaging sur une plateforme ne valide pas les dépendances ou le comportement natif d'une autre plateforme. Les [critères de release](release-criteria.md) précisent les preuves attendues avant publication.
 
+## Mesurer les listes `@for`
+
+Depuis le dépôt, `npm run benchmark` affiche `repeatOperations` : pour chaque modification d’une liste de 100 lignes, on y lit le nombre d’insertions (`insert`), de déplacements (`move`) et de retraits (`remove`) demandés par GTK et St à des conteneurs instrumentés. Ces compteurs excluent le montage initial et la destruction finale.
+
+Par exemple, supprimer la première ligne doit produire un seul retrait ; envoyer cette ligne à la fin doit produire un seul déplacement. Les deux opérations conservent les widgets des autres lignes. Les compteurs portent sur les conteneurs qui savent déplacer un enfant. Quand le conteneur ne sait qu’ajouter un enfant en fin de liste ou le retirer, le renderer conserve le début de la liste jusqu’à la première différence et reconstruit la suite. Pour vérifier le résultat sur GTK lui-même, le [smoke test Node-GTK](../tests/node-gtk/smoke.mjs) parcourt les widgets après chaque modification.
+
 ## Limites actuelles
 
 - GEF cible GNOME Shell 51 pour ses extensions. La compatibilité avec d'autres versions n'est pas garantie.

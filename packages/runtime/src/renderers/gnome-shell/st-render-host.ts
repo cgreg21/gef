@@ -1,3 +1,4 @@
+import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
 import { ResourceScope } from '../../resources/resource-scope.js';
@@ -78,71 +79,21 @@ export interface StRenderHostOptions {
 function syncRepeatChildren(actor: StActor, current: StActor[], next: StActor[]): StActor[] {
   const insert = actor.insert_child_at_index ?? actor.insertChildAtIndex;
   const reorder = actor.set_child_at_index ?? actor.setChildAtIndex;
+  const remove = actor.remove_child?.bind(actor);
+  const removalError = 'This St container cannot remove child actors.';
   if (!insert || !reorder) {
-    if (current.length && !actor.remove_child) throw new Error('This St container cannot remove child actors.');
-    if (next.length && !actor.add_child) throw new Error('This St container cannot contain child actors.');
-    const removed: StActor[] = [];
-    const added: StActor[] = [];
-    try {
-      for (const child of current) {
-        actor.remove_child!(child);
-        removed.push(child);
-      }
-      for (const child of next) {
-        actor.add_child!(child);
-        added.push(child);
-      }
-    } catch (error) {
-      for (const child of added) actor.remove_child!(child);
-      for (const child of removed) actor.add_child!(child);
-      throw error;
-    }
-    return [...next];
+    syncAppendedChildren(current, next, {
+      append: actor.add_child?.bind(actor), remove, removalError,
+      appendError: 'This St container cannot contain child actors.',
+    });
+    return next;
   }
-  if (current.some((child) => !next.includes(child)) && !actor.remove_child) {
-    throw new Error('This St container cannot remove child actors.');
-  }
-  const newChildren = next.filter((child) => !current.includes(child));
-  if (newChildren.length > 0 && (current.length > 0 || newChildren.length > 1) && !actor.remove_child) {
-    throw new Error('This St container cannot remove child actors.');
-  }
-  const order = [...current];
-  const inserted: StActor[] = [];
-  try {
-    for (let index = 0; index < next.length; index += 1) {
-      const child = next[index]!;
-      const currentIndex = order.indexOf(child);
-      if (currentIndex === index) continue;
-      if (currentIndex === -1) {
-        insert.call(actor, child, index);
-        inserted.push(child);
-        order.splice(index, 0, child);
-      } else {
-        reorder.call(actor, child, index);
-        order.splice(currentIndex, 1);
-        order.splice(index, 0, child);
-      }
-    }
-  } catch (error) {
-    for (const child of inserted) {
-      actor.remove_child!(child);
-      order.splice(order.indexOf(child), 1);
-    }
-    for (let index = 0; index < current.length; index += 1) {
-      const child = current[index]!;
-      const currentIndex = order.indexOf(child);
-      if (currentIndex === index) continue;
-      reorder.call(actor, child, index);
-      order.splice(currentIndex, 1);
-      order.splice(index, 0, child);
-    }
-    throw error;
-  }
-  for (const child of current) if (!next.includes(child)) {
-    actor.remove_child!(child);
-    order.splice(order.indexOf(child), 1);
-  }
-  return order;
+  syncIndexedChildren(current, next, {
+    insert: (child, _previous, index) => insert.call(actor, child, index),
+    move: (child, _previous, index) => reorder.call(actor, child, index),
+    remove, removalError,
+  });
+  return next;
 }
 
 function twoWayProperty(event: string): string | undefined {

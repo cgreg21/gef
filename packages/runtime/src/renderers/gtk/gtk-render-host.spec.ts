@@ -936,6 +936,18 @@ describe('createGtkRenderHost', () => {
     expect(list.children).toEqual([c, a, b]);
     expect(list.reorderCount).toBe(1);
     expect(list.removeCount).toBe(0);
+
+    // Rotating the same row back to the end also takes one move. Dropping the
+    // head afterwards must not move either of the surviving native objects.
+    list.reorderCount = 0;
+    state.set({ items: [a, b, c].map((node, index) => ({ key: 'abc'[index]!, index, node })) });
+    expect(list.children).toEqual([a, b, c]);
+    expect(list.reorderCount).toBe(1);
+    list.reorderCount = 0;
+    state.set({ items: [{ key: 'b', index: 0, node: b }, { key: 'c', index: 1, node: c }] });
+    expect(list.children).toEqual([b, c]);
+    expect(list.reorderCount).toBe(0);
+    expect(list.removeCount).toBe(1);
     host.destroy(list);
   });
 

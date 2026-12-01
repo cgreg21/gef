@@ -1,3 +1,4 @@
+import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
 import { ResourceScope } from '../../resources/resource-scope.js';
@@ -296,79 +297,25 @@ function removeChild(parent: GtkActor, child: GtkActor): void {
 function syncRepeatChildren(box: GtkActor, current: GtkActor[], next: GtkActor[]): GtkActor[] {
   const insert = box.insert_child_after ?? box.insertChildAfter;
   const reorder = box.reorder_child_after ?? box.reorderChildAfter;
+  const canRemove = [box.remove_suffix, box.removeSuffix, box.remove, box.set_child, box.setChild]
+    .some((method) => typeof method === 'function');
+  const remove = canRemove ? (child: GtkActor) => removeChild(box, child) : undefined;
+  const removalError = 'This GTK container cannot remove its child widget.';
   if (!insert || !reorder) {
-    const canRemove = !!(box.remove_suffix || box.removeSuffix || box.remove || box.set_child || box.setChild);
     const canAdd = !!(box.set_child || box.setChild || box.append || box.pack_start || box.packStart
       || box.add_suffix || box.addSuffix || box.add);
-    if (current.length && !canRemove) throw new Error('This GTK container cannot remove its child widget.');
-    if (next.length && !canAdd) throw new Error('This GTK widget cannot contain child widgets.');
-    const removed: GtkActor[] = [];
-    const added: GtkActor[] = [];
-    try {
-      for (const child of current) {
-        removeChild(box, child);
-        removed.push(child);
-      }
-      for (const child of next) {
-        addChild(box, child);
-        added.push(child);
-      }
-    } catch (error) {
-      for (const child of added) removeChild(box, child);
-      for (const child of removed) addChild(box, child);
-      throw error;
-    }
-    return [...next];
+    syncAppendedChildren(current, next, {
+      append: canAdd ? (child) => addChild(box, child) : undefined, remove, removalError,
+      appendError: 'This GTK widget cannot contain child widgets.',
+    });
+    return next;
   }
-  if (current.some((child) => !next.includes(child))
-    && ![box.remove_suffix, box.removeSuffix, box.remove, box.set_child, box.setChild].some((method) => typeof method === 'function')) {
-    throw new Error('This GTK container cannot remove its child widget.');
-  }
-  const newChildren = next.filter((child) => !current.includes(child));
-  if (newChildren.length > 0 && (current.length > 0 || newChildren.length > 1)
-    && ![box.remove_suffix, box.removeSuffix, box.remove, box.set_child, box.setChild]
-      .some((method) => typeof method === 'function')) {
-    throw new Error('This GTK container cannot remove its child widget.');
-  }
-  const order = [...current];
-  const inserted: GtkActor[] = [];
-  let previous: GtkActor | null = null;
-  try {
-    for (const child of next) {
-      const index = order.indexOf(child);
-      if (index === -1) {
-        insert.call(box, child, previous);
-        inserted.push(child);
-        order.splice(previous ? order.indexOf(previous) + 1 : 0, 0, child);
-      } else if (order[index - 1] !== previous) {
-        reorder.call(box, child, previous);
-        order.splice(index, 1);
-        order.splice(previous ? order.indexOf(previous) + 1 : 0, 0, child);
-      }
-      previous = child;
-    }
-  } catch (error) {
-    for (const child of inserted) {
-      removeChild(box, child);
-      order.splice(order.indexOf(child), 1);
-    }
-    let previous: GtkActor | null = null;
-    for (const child of current) {
-      const index = order.indexOf(child);
-      if (order[index - 1] !== previous) {
-        reorder.call(box, child, previous);
-        order.splice(index, 1);
-        order.splice(previous ? order.indexOf(previous) + 1 : 0, 0, child);
-      }
-      previous = child;
-    }
-    throw error;
-  }
-  for (const child of current) if (!next.includes(child)) {
-    removeChild(box, child);
-    order.splice(order.indexOf(child), 1);
-  }
-  return order;
+  syncIndexedChildren(current, next, {
+    insert: (child, previous) => insert.call(box, child, previous),
+    move: (child, previous) => reorder.call(box, child, previous),
+    remove, removalError,
+  });
+  return next;
 }
 
 function makeBox(Gtk: GtkNamespace, options: GtkRenderHostOptions): GtkActor {

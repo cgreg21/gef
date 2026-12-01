@@ -1,3 +1,4 @@
+import { measureRepeatOperations } from './benchmark-repeat.mjs';
 import { performance } from 'node:perf_hooks';
 import { computed, effect, signal } from '../dist/runtime/src/index.js';
 import { emitGtplExpression, emitGtplTemplate, parseGtpl, parseGtplExpression } from '../dist/compiler/src/index.js';
@@ -139,5 +140,6 @@ console.log(JSON.stringify({
   templateCharacters: template.length,
   effectRuns,
   computedValue,
+  repeatOperations: measureRepeatOperations(),
   results,
 }, null, 2));

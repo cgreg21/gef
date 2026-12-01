@@ -4,6 +4,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { generationUsage } from './generation/options.js';
 import { runGenerate } from './commands/generate.js';
 import { runNew } from './commands/new.js';
 import { runDoctor } from './commands/doctor.js';
@@ -65,11 +66,8 @@ Usage:
   gef compile-ts [tsconfig.json] [--project tsconfig.json] [--out-dir directory]
   gef compile-native <view.gtpl> [output-file] [--native-source file.c] [--callback method=symbol]
   gef styles <input.scss> [output.css]
-  gef new <project-name> [directory] [--type application|extension]
-  gef generate component <Name> [directory]
-  gef generate directive <Name> [directory]
-  gef generate service <Name> [directory]
-  gef generate pipe <Name> [directory]
+  ${generationUsage.new}
+  ${generationUsage.generate}
   gef build
   gef test
   gef package
@@ -114,9 +112,9 @@ export async function runCli(args: readonly string[] = process.argv.slice(2), io
 
   if (command === 'styles') return runStyles(inputArg, outputArg, io);
 
-  if (command === 'new') return runNew(inputArg, args, io);
+  if (command === 'new') return runNew(args.slice(1), io);
 
-  if (command === 'generate') return runGenerate(inputArg, outputArg, args, io);
+  if (command === 'generate') return runGenerate(args.slice(1), io);
 
   if (command === 'check' || command === 'compile') return runTemplateCommand(command, inputArg, outputArg, io, usage);
 

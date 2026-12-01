@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { join, resolve } from 'node:path';
 import { runCli, type CliIO } from './index.js';
 import * as ts from 'typescript';
@@ -140,14 +140,28 @@ describe('GEF CLI', () => {
   });
 
   it.each([
-    [['new', 'demo', '--type'], 'Usage: gef new'],
-    [['new', 'demo', '--type', 'application', '--type', 'extension'], 'Usage: gef new'],
-    [['new', 'demo', '--unknown'], 'Unexpected argument: --unknown'],
-    [['new', 'demo', 'one', 'two'], 'Unexpected argument: two'],
-  ] as const)('rejects malformed project creation arguments: %j', async (args, message) => {
+    [['new', 'Invalid_Name'], 'Project name'],
+    [['new', 'demo--app'], 'Project name'],
+    [['new', 'demo-'], 'Project name'],
+    [['new', 'demo', '--type'], '--type expects application or extension'],
+    [['new', 'demo', '--type', 'desktop'], '--type expects application or extension'],
+    [['new', 'demo', '--type', '--force'], '--type expects application or extension'],
+    [['new', 'demo', '--type', 'application', '--type', 'extension'], 'Duplicate option: --type'],
+    [['generate', 'pipe', 'Truncate', '--type', 'application'], 'Unexpected argument: --type'],
+    ...[['new', 'demo'], ['generate', 'service', 'User']].flatMap((command) => [
+      [[...command, '--unknown'], 'Unexpected argument: --unknown'],
+      [[...command, 'one', 'two'], 'Unexpected argument: two'],
+      [[...command, ''], 'Output directory must not be empty'],
+      [[...command, '--dry-run', '--dry-run'], 'Duplicate option: --dry-run'],
+      [[...command, '--force', '--force'], 'Duplicate option: --force'],
+    ] as const),
+  ] as const)('rejects invalid generator arguments before checking or writing files: %j', async (args, message) => {
     const base = createIO('');
-    expect(await runCli(args, base.io)).toBe(2);
+    const fileExists = vi.fn(async () => false);
+    expect(await runCli(args, { ...base.io, fileExists })).toBe(2);
     expect(base.errors[0]).toContain(message);
+    expect(fileExists).not.toHaveBeenCalled();
+    expect(base.output).toHaveLength(0);
     expect(base.writes).toHaveLength(0);
     expect(base.directories).toHaveLength(0);
   });
@@ -233,27 +247,6 @@ describe('GEF CLI', () => {
     }
   });
 
-  it('rejects invalid project generation arguments before writing files', async () => {
-    const invalidArguments = [
-      ['new', 'Invalid_Name'],
-      ['new', 'valid-name', '--type'],
-      ['new', 'valid-name', '--type', 'desktop'],
-      ['new', 'valid-name', '--type', 'application', '--type', 'extension'],
-      ['new', 'valid-name', '--unknown'],
-      ['new', 'valid-name', 'first-directory', 'second-directory'],
-      ['new', 'valid-name', '--dry-run', '--dry-run'],
-      ['new', 'valid-name', '--force', '--force'],
-    ];
-
-    for (const args of invalidArguments) {
-      const base = createIO('');
-      expect(await runCli(args, base.io), args.join(' ')).toBe(2);
-      expect(base.writes, args.join(' ')).toHaveLength(0);
-      expect(base.directories, args.join(' ')).toHaveLength(0);
-      expect(base.errors, args.join(' ')).not.toHaveLength(0);
-    }
-  });
-
   it('runs workspace build, test and watch scripts', async () => {
     for (const command of ['build', 'test', 'watch'] as const) {
       const base = createIO('');
@@ -287,26 +280,30 @@ describe('GEF CLI', () => {
     expect(base.commands).toEqual([{ command: 'npm', args: ['run', 'package'] }]);
   });
 
-  it('supports dry-run and force for project generation', async () => {
-    const dry = createIO('');
-    expect(await runCli(['new', 'planned-project', '--dry-run'], dry.io)).toBe(0);
-    expect(dry.writes).toHaveLength(0);
-    expect(dry.directories).toHaveLength(0);
-    expect(dry.output.join('\n')).toContain('Generation plan for extension project');
+  it.each([
+    [['new', 'planned-project', '--type', 'application'], 'application project', 'package.json', 'gef.json'],
+    [['generate', 'component', 'UserCard'], 'component UserCard', 'user-card.ts', 'user-card.gtpl'],
+  ] as const)('previews creates and overwrites without reporting success or writing: %j', async (command, title, existing, missing) => {
+    const base = createIO('');
+    const directory = 'output with spaces';
+    const io: CliIO = { ...base.io, fileExists: async (path) => path === resolve(directory, existing) };
+    expect(await runCli([...command, '--force', directory, '--dry-run'], io)).toBe(0);
+    expect(base.output).toHaveLength(1);
+    expect(base.output[0]).toContain(`Generation plan for ${title}`);
+    expect(base.output[0]).toContain(`overwrite ${resolve(directory, existing)}`);
+    expect(base.output[0]).toContain(`create ${resolve(directory, missing)}`);
+    expect(base.directories).toHaveLength(0);
+    expect(base.writes).toHaveLength(0);
+  });
 
+  it('replaces existing project files with force', async () => {
     const base = createIO('');
     const io: CliIO = { ...base.io, fileExists: async (path) => path.endsWith('package.json') };
     expect(await runCli(['new', 'existing-project', '--force'], io)).toBe(0);
     expect(base.writes.length).toBeGreaterThan(0);
   });
 
-  it('supports dry-run and force for component generation', async () => {
-    const dry = createIO('');
-    expect(await runCli(['generate', 'component', 'UserCard', '--dry-run'], dry.io)).toBe(0);
-    expect(dry.writes).toHaveLength(0);
-    expect(dry.directories).toHaveLength(0);
-    expect(dry.output.join('\n')).toContain('Generation plan for component UserCard');
-
+  it('replaces existing component files with force', async () => {
     const base = createIO('');
     const io: CliIO = { ...base.io, fileExists: async (path) => path.endsWith('user-card.ts') };
     expect(await runCli(['generate', 'component', 'UserCard', 'src/components', '--force'], io)).toBe(0);

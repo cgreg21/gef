@@ -1,47 +1,23 @@
 import { resolve } from 'node:path';
+import { parseGenerationOptions } from '../generation/options.js';
 import { executeGenerationPlan } from '../generation/plan.js';
 import type { CliIO } from '../index.js';
 
 export async function runNew(
-  inputArg: string | undefined,
-  args: readonly string[],
+  [name, ...args]: readonly string[],
   io: Pick<CliIO, 'mkdir' | 'writeFile' | 'fileExists' | 'stdout' | 'stderr'>,
 ): Promise<number> {
-    const name = inputArg;
-    if (!name || !/^[a-z][a-z0-9-]*$/.test(name)) {
-      io.stderr('Project name must use lowercase letters, digits and hyphens.');
+    if (!name || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) {
+      io.stderr('Project name must start with a lowercase letter and use lowercase letters or digits separated by single hyphens.');
       return 2;
     }
-    let projectType: 'application' | 'extension' = 'extension';
-    let directoryArg: string | undefined;
-    let typeProvided = false;
-    let dryRun = false;
-    let force = false;
-    for (let index = 2; index < args.length; index++) {
-      const argument = args[index]!;
-      if (argument === '--type') {
-        const value = args[index + 1];
-        if (typeProvided || value === undefined || (value !== 'application' && value !== 'extension')) {
-          io.stderr('Usage: gef new <project-name> [directory] [--type application|extension] [--dry-run] [--force]');
-          return 2;
-        }
-        projectType = value;
-        typeProvided = true;
-        index++;
-      } else if (argument === '--dry-run') {
-        if (dryRun) { io.stderr('Duplicate option: --dry-run'); return 2; }
-        dryRun = true;
-      } else if (argument === '--force') {
-        if (force) { io.stderr('Duplicate option: --force'); return 2; }
-        force = true;
-      } else if (argument.startsWith('-') || directoryArg !== undefined) {
-        io.stderr(`Unexpected argument: ${argument}`);
-        return 2;
-      } else {
-        directoryArg = argument;
-      }
+    const options = parseGenerationOptions('new', args);
+    if ('error' in options) {
+      io.stderr(options.error);
+      return 2;
     }
-    const directory = resolve(directoryArg ?? name);
+    const { projectType = 'extension', dryRun, force } = options;
+    const directory = resolve(options.directory ?? name);
     const applicationId = `com.example.${name.replaceAll('-', '.')}`;
     const applicationTitle = name.split('-').map((part) => part[0]!.toUpperCase() + part.slice(1)).join('');
     const extensionClassName = applicationTitle;
@@ -149,6 +125,6 @@ export async function runNew(
       io.stderr(`Unable to generate project: ${error instanceof Error ? error.message : String(error)}`);
       return 2;
     }
-    io.stdout(`Created ${projectType} project: ${directory}`);
+    if (!dryRun) io.stdout(`Created ${projectType} project: ${directory}`);
     return 0;
 }

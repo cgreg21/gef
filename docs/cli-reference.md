@@ -76,11 +76,22 @@ gef styles src/theme.scss dist/theme.css
 This is an initial compatibility checker, not a complete validator for every
 St or GTK CSS property. Keep Shell and preferences styles separate.
 
-### `gef new <project-name> [directory] [--type application|extension]`
+### `gef new <project-name> [directory] [--type application|extension] [--dry-run] [--force]`
 
 Creates a project and a root `gef.json` workspace configuration. The default
-type is `extension`, preserving the original command. Only one optional output directory and one `--type` option are accepted; unknown or duplicate arguments are rejected. Project names must start
-with a lowercase letter and contain lowercase letters, digits or hyphens.
+type is `extension`. Project names must start with a lowercase letter and may
+contain lowercase letters, digits and single hyphens between groups (for
+example, `hello-world2`). The default output directory is the project name.
+
+Both `new` and `generate` accept one output directory and the flags `--dry-run`
+and `--force` in any order after the required arguments. Each option can appear
+only once. Unknown options, an empty directory argument or extra positional
+arguments cause exit code 2 before the CLI checks or writes any files.
+`--type` is only available for `new`.
+
+Use `--dry-run` to list the planned files without creating directories or writing
+files. Existing files are refused by default, including in a dry run. Combine
+`--dry-run --force` to see which files would be created or overwritten.
 
 ```sh
 gef new hello-world
@@ -101,7 +112,7 @@ packaging script. Application projects include a GTK4/libadwaita starter,
 scripts. These are separate runtimes: Node-GTK application code does not run
 inside GNOME Shell, and GJS extension code does not run under Node.js.
 
-### `gef generate component <Name> [directory]`
+### `gef generate component <Name> [directory] [--dry-run] [--force]`
 
 Generates a TypeScript component class and a matching GTPL template. The name
 must be PascalCase and start with an uppercase letter. The directory defaults
@@ -109,6 +120,7 @@ to the current directory.
 
 ```sh
 gef generate component UserCard src/components
+gef generate component UserCard src/components --dry-run --force
 ```
 
 The generated component has a `@Component` selector, a `@Input() title`

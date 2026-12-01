@@ -537,7 +537,10 @@ describe('createGtkRenderHost', () => {
     expect(() => host.element('Flex', { wrap: 'false', justify: 'end' }, undefined)).not.toThrow();
     expect(() => host.element('Flex', { wrap: { kind: 'binding', get: () => true } }, undefined)).toThrow(/static/);
     expect(() => host.element('Flex', { wrap: true, justify: 'center' }, undefined)).toThrow(/justify="start"/);
-    expect(() => host.element('GtkButton', { grow: 2 }, undefined)).toThrow(/grow weights are not supported/);
+    expect(() => host.element('GtkButton', { grow: -1 }, undefined)).toThrow(/Flex grow/);
+    const weighted = host.element('GtkButton', { grow: 2 }, undefined);
+    expect(() => host.element('Flex', { wrap: true }, weighted)).toThrow(/grow requires a single line/);
+    expect(() => host.element('Flex', { homogeneous: true }, weighted)).toThrow(/Weighted Flex requires/);
   });
   it('maps static and reactive GTPL Flex alignment to GTK alignment properties', () => {
     const host = createGtkRenderHost(createGtk());

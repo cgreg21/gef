@@ -79,3 +79,30 @@ export function checkNativeWrap({ host, runtime, signal, item, mount, allocate, 
     check(240, [[0, 1, 2]]);
   } finally { host.destroy(box); }
 }
+
+export function checkNativeGrow({ host, runtime, signal, item, mount, allocate, bounds, visible }) {
+  const weight = signal(2), gap = signal(10), axis = signal('row');
+  const a = item(20, { grow: '1' }), b = item(50, { grow: runtime.bind(() => weight.get()) }), c = item(10, {});
+  const box = host.element('Flex', { direction: runtime.bind(() => axis.get()), gap: runtime.bind(() => gap.get()) }, host.fragment([a, b, c]));
+  try {
+    mount(box);
+    function check(size, children, expected) {
+      allocate(box, size);
+      const actual = children.flatMap(node => bounds(node, axis.get()));
+      if (actual.some((v, i) => !Number.isFinite(v) || Math.abs(v - expected[i]) > 1)) {
+        throw new Error(`Flex grow ${axis.get()}, size ${size}, gap ${gap.get()}, weight ${weight.get()}: expected ${expected}; got ${actual}`);
+      }
+    }
+    check(100, [a, b, c], [0, 20, 30, 50, 90, 10]);
+    check(220, [a, b, c], [0, 60, 70, 130, 210, 10]);
+    check(340, [a, b, c], [0, 100, 110, 210, 330, 10]);
+    weight.set(3); check(220, [a, b, c], [0, 50, 60, 140, 210, 10]);
+    visible(b, false); check(220, [a, c], [0, 200, 210, 10]);
+    visible(a, false); check(220, [c], [0, 10]);
+    visible(a, true); visible(b, true);
+    weight.set(0); check(220, [a, b, c], [0, 140, 150, 50, 210, 10]);
+    axis.set('column'); gap.set(4); weight.set(2);
+    check(208, [a, b, c], [0, 60, 64, 130, 198, 10]);
+  } finally { host.destroy(box); }
+  weight.set(-1); // The disposed layout must no longer evaluate the binding.
+}

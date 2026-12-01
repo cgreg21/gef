@@ -99,7 +99,7 @@ Par exemple, supprimer la première ligne doit produire un seul retrait ; envoye
 - Les runtimes GJS et Node-GTK ne sont pas interchangeables.
 - Les composants disponibles dépendent des widgets exposés par le renderer natif. Une API commune ne garantit pas que chaque propriété ou widget existe sur chaque plateforme.
 - GTPL génère des fonctions de rendu ; il ne fournit ni DOM, ni navigateur, ni moteur HTML.
-- Sur une seule ligne, `Flex` distribue l’espace libre avec `justify="start|center|end|space-between"` ou un binding `[justify]`. Avec `wrap="true"`, GTK utilise `Gtk.FlowBox` et St utilise `Clutter.FlowLayout` ; pour un hôte St personnalisé, passer `{ clutter: Clutter }`. Les enfants visibles se redisposent quand l’espace disponible change. Voir les [options et limites](ui-layout.md#wrapping-flex). Les poids `grow` restent propres au calculateur TypeScript.
+- Sur une seule ligne, `Flex` distribue l’espace libre avec `justify="start|center|end|space-between"` ou un binding `[justify]`. Avec `wrap="true"`, GTK utilise `Gtk.FlowBox` et St utilise `Clutter.FlowLayout` ; pour un hôte St personnalisé, passer `{ clutter: Clutter }`. Les enfants visibles se redisposent quand l’espace disponible change. Voir les [options et limites](ui-layout.md#wrapping-flex). Sur une ligne ou une colonne, `grow` attribue à chaque enfant une part du surplus, selon son poids entier de 0 à 64. Voir le [mode pondéré](ui-layout.md#weighted-flex).
 - Le packaging doit être exécuté sur le système cible. Le bundle macOS n'est pas signé ni notarié.
 - Les smoke tests automatisés vérifient des chemins représentatifs, pas toutes les configurations de bureau, tous les thèmes ou toutes les extensions tierces.
 

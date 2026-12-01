@@ -118,7 +118,22 @@ Set `wrap="true"` to let the available width determine how many items fit on a r
 
 GTK uses `Gtk.FlowBox`; Shell uses a `St.Widget` with `Clutter.FlowLayout`. Generated Shell projects already pass `{ clutter: Clutter }` to `createStRenderHost`; pass it explicitly in custom hosts. Both lay out visible children in template order and keep the same native children as the allocation changes. The gap applies between rows and columns. Cell sizes and the precise width at which a line breaks depend on the toolkit, theme and children's preferred sizes.
 
-`wrap` selects the native container at creation, so it must be a static `true` or `false` (the default). With wrapping enabled, omit `justify` or use the literal `start`. Bind `direction`, `gap` or `homogeneous` to change them after mounting. Numeric `grow` weights require the TypeScript calculator below.
+`wrap` selects the native container at creation, so it must be a static `true` or `false` (the default). With wrapping enabled, omit `justify` or use the literal `start`. Bind `direction`, `gap` or `homogeneous` to change them after mounting.
+
+### Weighted Flex
+
+Set `grow` on a direct child to give it a share of the **remaining** space on a single row or column. For example, if 120 pixels remain after measuring the children and their gaps, these weights give the first button 40 extra pixels and the second 80. The buttons retain their own natural widths as a starting point.
+
+```html
+<Flex gap="8">
+  <GefButton grow="1" label="Files" />
+  <GefButton grow="2" label="Details" />
+</Flex>
+```
+
+Weights accept integers from 0 to 64 and can be bound (`[grow]="weight.get()"`). Zero keeps the child's natural main-axis size when there is surplus. An item without a weight uses its native expansion request: `expand="true"` contributes one share. Hidden items take no space or gap. Resizing, changing direction or updating a weight keeps the same widgets. For a registered component, `grow` applies to its root unless the component declares its own input of that name.
+
+Weighted Flex supports `gap`, `direction` and container `align`. Leave `wrap`, `homogeneous` and `justify` at their defaults (`false`, `false`, `start`). GTK and Clutter distribute space across native grid tracks. Each visible item uses at least one track; a weighted container accepts up to 4096 children and 4096 visible tracks in total. Custom Shell hosts must pass `{ clutter: Clutter }`. Fractional weights, weighted shrinking and multi-line growth remain available in the TypeScript calculator below.
 
 ## GTPL Grid container
 

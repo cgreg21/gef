@@ -54,6 +54,78 @@ export function configureFlow(attrs: Attributes, scope: ResourceScope,
   else update();
 }
 
+// A growing cell spans one native grid track per unit of weight. Both grids
+// distribute surplus across expanding tracks after measuring their contents.
+function weight(value: unknown): number {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 64) throw new Error('Flex grow must be an integer from 0 to 64.');
+  return n;
+}
+
+const trackLimit = 4096;
+
+export class FlexWeights<Node extends object> {
+  private readonly values = new WeakMap<Node, unknown>();
+  set(node: Node, value: unknown): void { this.values.set(node, isGtplBinding(value) ? value : weight(value)); }
+  get(node: Node): number | undefined { return this.values.has(node) ? weight(read(this.values.get(node))) : undefined; }
+  uses(nodes: readonly Node[], attrs: Attributes, wrap: boolean): boolean {
+    if (!nodes.some(node => this.values.has(node))) return false;
+    if (nodes.length > trackLimit) throw new Error(`Weighted Flex is limited to ${trackLimit} tracks.`);
+    if (wrap) throw new Error('Flex grow requires a single line (wrap="false").');
+    if ('justify' in attrs && attrs.justify !== 'start') throw new Error('Weighted Flex supports only static justify="start".');
+    if ('homogeneous' in attrs && attrs.homogeneous !== false && attrs.homogeneous !== 'false') {
+      throw new Error('Weighted Flex requires static homogeneous="false".');
+    }
+    return true;
+  }
+}
+
+interface CellPlacement {
+  column: number; row: number; columns: number; rows: number;
+  xExpand: boolean; yExpand: boolean; left: number; top: number; visible: boolean;
+}
+export type FlexState<Node> = Pick<FlexBox<Node>, 'visible' | 'expands' | 'watch' | 'inheritExpand' | 'orientation'>;
+interface WeightedGrid<Node> extends FlexState<Node> {
+  attach(node: Node, index: number): (cell: CellPlacement) => void;
+}
+
+export function mountWeightedFlex<Node extends object>(attrs: Attributes, nodes: readonly Node[], weights: FlexWeights<Node>,
+  scope: ResourceScope, grid: WeightedGrid<Node>): void {
+  // Native grid measurement allocates an array per track. Bound the total
+  // before changing any placements, including on an invalid reactive update.
+  const last: CellPlacement[] = [];
+  const cells = nodes.map((node, i) => grid.attach(node, i));
+  function update(): void {
+    const axis = direction(read('direction' in attrs ? attrs.direction : 'row'));
+    const spacing = gap(read('gap' in attrs ? attrs.gap : 0));
+    const cross = axis === 0 ? 1 : 0;
+    const items = nodes.map(node => ({ visible: grid.visible(node), grow: weights.get(node) ?? Number(grid.expands(node, axis)), cross: grid.expands(node, cross) }));
+    if (items.reduce((sum, item) => sum + (item.visible ? Math.max(1, item.grow) : 0), 0) > trackLimit) {
+      throw new Error(`Weighted Flex is limited to ${trackLimit} tracks.`);
+    }
+    grid.orientation(axis);
+    grid.inheritExpand(axis, items.some(item => item.visible && item.grow > 0));
+    grid.inheritExpand(cross, items.some(item => item.visible && item.cross));
+    let offset = 0;
+    items.forEach(({ visible, grow }, i) => {
+      const span = visible ? Math.max(1, grow) : 1;
+      const leading = visible && offset ? spacing : 0;
+      const next = { column: axis === 0 ? offset : 0, row: axis === 1 ? offset : 0,
+        columns: axis === 0 ? span : 1, rows: axis === 1 ? span : 1,
+        xExpand: axis === 1 || grow > 0, yExpand: axis === 0 || grow > 0,
+        left: axis === 0 ? leading : 0, top: axis === 1 ? leading : 0, visible };
+      if (visible) offset += span;
+      const prev = last[i];
+      if (prev && prev.column === next.column && prev.row === next.row && prev.columns === next.columns && prev.rows === next.rows &&
+        prev.left === next.left && prev.top === next.top && prev.xExpand === next.xExpand && prev.yExpand === next.yExpand && prev.visible === visible) return;
+      cells[i]!(next);
+      last[i] = next;
+    });
+  }
+  for (const node of nodes) grid.watch(node, update);
+  scope.add(effect(update));
+}
+
 export function mountFlex<Node>(attrs: Attributes, nodes: readonly Node[], scope: ResourceScope, box: FlexBox<Node>): void {
   const justified = 'justify' in attrs;
   const separators: Node[] = [];

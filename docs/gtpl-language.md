@@ -176,7 +176,7 @@ GTK uses `Gtk.Grid` cell attachment. GNOME Shell 51 uses a vertical `St.BoxLayou
 
 `Flex` lays out siblings on GTK and GNOME Shell. `direction="row|column"` selects the main axis, `gap` separates visible items, and `align="fill|start|center|end"` positions the container in its parent. In a single line, `justify="start|center|end|space-between"` distributes free space. Expanding children (`expand="true"`) and equal slots (`homogeneous="true"`) take precedence over justification.
 
-Use a static `wrap="true"` to move items onto further lines when space runs out. Wrapping supports `direction`, `gap` and `homogeneous` bindings, and `justify="start"`. See the [native layout guide](ui-layout.md#wrapping-flex) for an example and the St host setup. Numeric `grow` and `shrink` weights are available in the TypeScript `FlexLayout` calculator only.
+Use a static `wrap="true"` to move items onto further lines when space runs out. Wrapping supports `direction`, `gap` and `homogeneous` bindings, and `justify="start"`. See the [native layout guide](ui-layout.md#wrapping-flex) for an example and the St host setup. On a single line, a direct child can use `grow="2"` or `[grow]="weight.get()"` to request a proportional share of surplus space; see [Weighted Flex](ui-layout.md#weighted-flex) for the limits. Weighted shrinking is available only in the TypeScript calculator.
 
 ## Component host bindings
 

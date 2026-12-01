@@ -1,4 +1,4 @@
-import { configureFlow, flexAttributes, mountFlex, wrappingFlex } from '../native-flex.js';
+import { configureFlow, flexAttributes, type FlexState, FlexWeights, mountFlex, mountWeightedFlex, wrappingFlex } from '../native-flex.js';
 import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
@@ -31,6 +31,8 @@ export interface GtkActor {
   disconnect?(id: number): void;
   on?(signal: string, callback: (...args: unknown[]) => unknown): void;
   off?(signal: string, callback: (...args: unknown[]) => unknown): void;
+  get_layout_manager?(): { get_layout_child(node: GtkActor): GtkActor };
+  getLayoutManager?(): { getLayoutChild(node: GtkActor): GtkActor };
   get_parent?(): GtkActor | null;
   getParent?(): GtkActor | null;
   compute_expand?(axis: number): boolean;
@@ -80,6 +82,7 @@ export interface GtkNamespace {
   readonly Orientation?: { readonly HORIZONTAL: number; readonly VERTICAL: number };
   readonly CssProvider?: new () => GtkInlineCssProvider;
   readonly STYLE_PROVIDER_PRIORITY_APPLICATION?: number;
+  readonly Overlay?: GtkWidgetConstructor;
   readonly FlowBox?: GtkWidgetConstructor;
   readonly FlowBoxChild?: GtkWidgetConstructor;
   readonly Box: GtkWidgetConstructor;
@@ -357,6 +360,7 @@ export function createGtkRenderHost(
   const children = new WeakMap<GtkActor, GtkActor[]>();
   const disposed = new WeakSet<GtkActor>();
   const fragments = new WeakSet<GtkActor>();
+  const growth = new FlexWeights<GtkActor>();
 
   const own = (actor: GtkActor, scope: ResourceScope): void => {
     resources.set(actor, scope);
@@ -390,6 +394,7 @@ export function createGtkRenderHost(
   return {
     setProperty: (actor, property, value) => setProperty(actor, property, value, options.api ?? 'gjs'),
     setHostAttributes(actor, attributes) {
+      if ('grow' in attributes) growth.set(actor, attributes.grow);
       const scope = resources.get(actor);
       if (!scope) throw new Error('Component host attributes require a single managed native root widget.');
       const classes = classNames(attributes.class ?? attributes.className);
@@ -470,8 +475,12 @@ export function createGtkRenderHost(
     },
     element(name, attributes, child) {
       const wrap = name === 'Flex' && wrappingFlex(attributes);
+      const fragmentNodes = (name === 'Grid' || name === 'Flex') && child && fragments.has(child) ? children.get(child) : undefined;
+      const items = name === 'Grid' || name === 'Flex' ? fragmentNodes ?? (child ? [child] : []) : undefined;
+      const weighted = name === 'Flex' && items && growth.uses(items, attributes, wrap);
+      if (weighted && (!Gtk.Grid || !Gtk.Overlay)) throw new Error('Weighted Flex requires Gtk.Grid and Gtk.Overlay.');
       if (wrap && (!Gtk.FlowBox || !Gtk.FlowBoxChild)) throw new Error('Wrapping Flex requires Gtk.FlowBox and Gtk.FlowBoxChild.');
-      const Constructor = wrap ? Gtk.FlowBox : constructors[name];
+      const Constructor = weighted ? Gtk.Grid : wrap ? Gtk.FlowBox : constructors[name];
       if (!Constructor) throw new Error(`Unknown GTK component "${name}". Register a Gtk or Adw widget constructor.`);
       const properties: Record<string, unknown> = {};
       const events: Array<[string, (...args: unknown[]) => unknown]> = [];
@@ -496,9 +505,7 @@ export function createGtkRenderHost(
       const selectValue = isSelect ? attributes.value : undefined;
       const selectChange = isSelect ? attributes.valueChange : undefined;
       for (const [attribute, value] of Object.entries(attributes)) {
-        if (attribute === 'grow') {
-          throw new Error('GTPL grow weights are not supported by native widgets; use expand="true" for boolean expansion.');
-        }
+        if (attribute === 'grow') continue;
         if (name === 'Flex' && attribute === 'wrap') continue;
         if (name === 'Flex' && flexAttributes.has(attribute)) continue;
         if (isSelect && ['options', 'value', 'valueChange'].includes(attribute)) continue;
@@ -686,6 +693,7 @@ export function createGtkRenderHost(
       }
       own(actor, scope);
       try {
+        if ('grow' in attributes) growth.set(actor, attributes.grow);
         if (styleValue !== undefined || styleBindingValue !== undefined || styleBindings.length) {
           const context = actor.get_style_context?.();
           if (!Gtk.CssProvider || !context) throw new Error('GTK style attributes require Gtk.CssProvider and Gtk.Widget.get_style_context().');
@@ -748,9 +756,8 @@ export function createGtkRenderHost(
             setProperty(actor, property, value, options.api ?? 'gjs');
           }));
         }
-        if (name === 'Grid' || name === 'Flex') {
-          const fragmentNodes = child && fragments.has(child) ? children.get(child) ?? [] : undefined;
-          const nodes = child ? (fragmentNodes ?? [child]) : [];
+        if (items) {
+          const nodes = items;
           if (child && fragmentNodes) {
             for (const node of nodes) removeChild(child, node);
             children.set(child, []);
@@ -779,17 +786,7 @@ export function createGtkRenderHost(
             const api = options.api ?? 'gjs';
             const expansion = ['hexpand', 'vexpand'] as const;
             const set = (node: GtkActor, key: string, value: unknown): void => setProperty(node, key, value, api);
-            mountFlex(attributes, nodes, scope, {
-              append: node => addChild(actor, node),
-              separator: () => new Gtk.Box({ visible: false, [propertyName('can-target', api)]: false,
-                ...(Gtk.AccessibleRole ? { [propertyName('accessible-role', api)]: Gtk.AccessibleRole.PRESENTATION } : {}) }),
-              place(node, axis, size, expand, visible) {
-                set(node, 'width-request', axis === 0 ? size : 0);
-                set(node, 'height-request', axis === 1 ? size : 0);
-                set(node, 'hexpand', axis === 0 && expand);
-                set(node, 'vexpand', axis === 1 && expand);
-                set(node, 'visible', visible);
-              },
+            const state: FlexState<GtkActor> = {
               visible: node => readProperty(node, 'visible', api) !== false,
               expands: (node, axis) => (node.compute_expand ?? node.computeExpand)?.call(node, axis)
                 ?? Boolean(readProperty(node, expansion[axis], api)),
@@ -797,12 +794,44 @@ export function createGtkRenderHost(
                 for (const prop of ['visible', ...expansion]) scope.add(connectSignal(node, `notify::${prop}`, update));
               },
               orientation: axis => set(actor, 'orientation', axis),
-              spacing: size => set(actor, 'spacing', size),
-              homogeneous: enabled => set(actor, 'homogeneous', enabled),
               inheritExpand(axis, expand) {
                 if (!('expand' in attributes || expansion[axis] in attributes)) set(actor, expansion[axis], expand);
               },
-            });
+            };
+            if (weighted) {
+              mountWeightedFlex(attributes, nodes, growth, scope, {
+                ...state,
+                attach(node, index) {
+                  const slot = new Gtk.Overlay!({ child: node });
+                  actor.attach!(slot, index, 0, 1, 1);
+                  const meta = actor.get_layout_manager?.().get_layout_child(slot) ?? actor.getLayoutManager?.().getLayoutChild(slot);
+                  if (!meta) throw new Error('Weighted Flex requires Gtk.GridLayoutChild.');
+                  return cell => {
+                    set(meta, 'column', cell.column); set(meta, 'row', cell.row);
+                    set(meta, 'column-span', cell.columns); set(meta, 'row-span', cell.rows);
+                    set(slot, 'margin-start', cell.left); set(slot, 'margin-top', cell.top);
+                    set(slot, 'hexpand', cell.xExpand); set(slot, 'vexpand', cell.yExpand);
+                    set(slot, 'visible', cell.visible);
+                  };
+                },
+              });
+            } else {
+              mountFlex(attributes, nodes, scope, {
+                ...state,
+                append: node => addChild(actor, node),
+                separator: () => new Gtk.Box({ visible: false, [propertyName('can-target', api)]: false,
+                  ...(Gtk.AccessibleRole ? { [propertyName('accessible-role', api)]: Gtk.AccessibleRole.PRESENTATION } : {}) }),
+                place(node, axis, size, expand, visible) {
+                  set(node, 'width-request', axis === 0 ? size : 0);
+                  set(node, 'height-request', axis === 1 ? size : 0);
+                  set(node, 'hexpand', axis === 0 && expand);
+                  set(node, 'vexpand', axis === 1 && expand);
+                  set(node, 'visible', visible);
+                },
+                spacing: size => set(actor, 'spacing', size),
+                homogeneous: enabled => set(actor, 'homogeneous', enabled),
+              });
+            }
           } else {
             if (!actor.attach) throw new Error('This GTK Grid widget does not support child placement.');
             nodes.forEach((node, index) => actor.attach!(node, index % gridColumns, Math.floor(index / gridColumns), 1, 1));

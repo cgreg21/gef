@@ -36,7 +36,7 @@ export interface GtplRepeatState<Node> {
 export interface GtplRenderHost<Node> {
   destroy(node: Node): void;
   setProperty?(node: Node, property: string, value: unknown): void;
-  /** Applies component-host class/style attributes to its single native root node. */
+  /** Applies component host layout, class and style attributes to its single native root node. */
   setHostAttributes?(node: Node, attributes: Readonly<Record<string, unknown>>): void;
   listen?(node: Node, event: string, handler: (...args: unknown[]) => unknown): () => void;
   onDestroy?(node: Node, callback: () => void): void;
@@ -158,11 +158,12 @@ export function createGtplRenderRuntime<Node>(
       if (component) {
         const ref = mountComponent(component, injector, host, elementAttributes);
         const hostAttributes = Object.fromEntries(Object.entries(elementAttributes).filter(([name]) =>
-          name === 'class' || name === 'className' || name === 'classBinding' || name.startsWith('class.')
+          (name === 'grow' && !component.inputs?.some(input => input.publicName === 'grow'))
+          || name === 'class' || name === 'className' || name === 'classBinding' || name.startsWith('class.')
           || name === 'style' || name === 'styleBinding' || name.startsWith('style.')));
         try {
           if (Object.keys(hostAttributes).length > 0) {
-            if (!host.setHostAttributes) throw new Error('The renderer host does not support component host class/style attributes.');
+            if (!host.setHostAttributes) throw new Error('The renderer host does not support component host attributes.');
             host.setHostAttributes(ref.view.node, hostAttributes);
           }
         } catch (error) {

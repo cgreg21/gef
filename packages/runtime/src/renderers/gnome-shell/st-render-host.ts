@@ -1,4 +1,4 @@
-import { configureFlow, flexAttributes, mountFlex, wrappingFlex } from '../native-flex.js';
+import { configureFlow, flexAttributes, type FlexState, FlexWeights, mountFlex, mountWeightedFlex, wrappingFlex } from '../native-flex.js';
 import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
@@ -68,6 +68,11 @@ export interface StPopupMenuNamespace {
 
 export interface StClutterNamespace {
   readonly Text: StWidgetConstructor;
+  readonly GridLayout?: new (properties?: { column_homogeneous: boolean; row_homogeneous: boolean }) => {
+    attach(node: StActor, column: number, row: number, width: number, height: number): void;
+    get_child_meta(parent: StActor, child: StActor): { left_attach: number; top_attach: number; width: number; height: number };
+    set_orientation(axis: number): void;
+  };
   readonly FlowLayout?: new (properties: { orientation: number }) => {
     set_orientation(axis: number): void;
     set_row_spacing(gap: number): void;
@@ -194,6 +199,7 @@ export function createStRenderHost(
   const destroyed = new WeakSet<StActor>();
   const actorResources = new WeakMap<StActor, ResourceScope>();
   const fragmentChildren = new WeakMap<StActor, readonly StActor[]>();
+  const growth = new FlexWeights<StActor>();
   // St takes a single inline stylesheet. Keep component styles, host bindings
   // and the layout's reserved spacing declaration when any one of them changes.
   type Layer = 'element' | 'host' | 'layout';
@@ -235,6 +241,7 @@ export function createStRenderHost(
   return {
     setProperty: (actor, property, value) => actor.set_property(propertyName(property), value),
     setHostAttributes(actor, attributes) {
+      if ('grow' in attributes) growth.set(actor, attributes.grow);
       const scope = actorResources.get(actor);
       if (!scope) throw new Error('Component host attributes require a single managed GNOME Shell root actor.');
       const classes = classNames(attributes.class ?? attributes.className);
@@ -314,9 +321,14 @@ export function createStRenderHost(
     },
     element(name, attributes, children) {
       const wrap = name === 'Flex' && wrappingFlex(attributes);
+      const nested = (name === 'Grid' || name === 'Flex') && children ? fragmentChildren.get(children) : undefined;
+      const items = name === 'Grid' || name === 'Flex' ? nested ?? (children ? [children] : []) : undefined;
+      const weighted = name === 'Flex' && items && growth.uses(items, attributes, wrap);
+      const GridLayout = options.clutter?.GridLayout;
+      if (weighted && !GridLayout) throw new Error('Weighted Flex requires Clutter.GridLayout. Pass { clutter: Clutter } to createStRenderHost.');
       const FlowLayout = options.clutter?.FlowLayout;
       if (wrap && !FlowLayout) throw new Error('Wrapping Flex requires Clutter.FlowLayout. Pass { clutter: Clutter } to createStRenderHost.');
-      const Constructor = wrap ? St.Widget : name === 'StSelect' ? St.Button : name === 'StTextArea' ? St.ScrollView : constructors[name];
+      const Constructor = wrap || weighted ? St.Widget : name === 'StSelect' ? St.Button : name === 'StTextArea' ? St.ScrollView : constructors[name];
       if (!Constructor) throw new Error(`Unknown GNOME Shell component "${name}". Register a St widget constructor.`);
       const properties: Record<string, unknown> = {};
       const events: Array<[string, (...args: unknown[]) => unknown]> = [];
@@ -336,9 +348,7 @@ export function createStRenderHost(
       const passwordValue = name === 'StPasswordEntry' ? attributes.text : undefined;
       const passwordChange = name === 'StPasswordEntry' ? attributes.textChange : undefined;
       for (const [attribute, value] of Object.entries(attributes)) {
-        if (attribute === 'grow') {
-          throw new Error('GTPL grow weights are not supported by native widgets; use expand="true" for boolean expansion.');
-        }
+        if (attribute === 'grow') continue;
         if (name === 'Flex' && attribute === 'wrap') continue;
         if (attribute === 'style') { styleValue = value; continue; }
         if (attribute === 'styleBinding') { styleBindingValue = value; continue; }
@@ -403,7 +413,8 @@ export function createStRenderHost(
       }
 
       const flow = wrap && FlowLayout ? new FlowLayout({ orientation: 0 }) : undefined;
-      if (flow) properties.layout_manager = flow;
+      const grid = weighted && GridLayout ? new GridLayout() : undefined;
+      if (grid || flow) properties.layout_manager = grid ?? flow;
       else if (name === 'Flex') properties.orientation ??= 0;
       if (name === 'Grid') properties.orientation = 1;
       if (name === 'HeaderBar') properties.orientation ??= 0;
@@ -417,6 +428,7 @@ export function createStRenderHost(
       actorResources.set(actor, resources);
       actor.connect('destroy', () => { destroyed.add(actor); resources.dispose(); });
       try {
+        if ('grow' in attributes) growth.set(actor, attributes.grow);
         if (styleValue !== undefined || styleBindingValue !== undefined || styleBindings.length) {
           if (!actor.set_style) throw new Error('This St widget does not support inline styles.');
           const syncStyle = (): void => {
@@ -588,9 +600,8 @@ export function createStRenderHost(
             actor.set_property(property, value);
           }));
         }
-        if (name === 'Grid' || name === 'Flex') {
-          const nested = children ? fragmentChildren.get(children) : undefined;
-          const nodes = children ? (nested ?? [children]) : [];
+        if (items) {
+          const nodes = items;
           if (children && nested) {
             for (const node of nodes) children.remove_child?.(node);
             fragmentChildren.delete(children);
@@ -606,16 +617,7 @@ export function createStRenderHost(
             });
           } else if (name === 'Flex') {
             const expansion = ['x_expand', 'y_expand'] as const;
-            mountFlex(attributes, nodes, resources, {
-              append: node => appendChildren(actor, [node]),
-              separator: () => new St.Widget({ visible: false, reactive: false, can_focus: false }),
-              place(node, axis, size, expand, visible) {
-                node.set_property('width', axis === 0 ? size : 0);
-                node.set_property('height', axis === 1 ? size : 0);
-                node.set_property('x_expand', axis === 0 && expand);
-                node.set_property('y_expand', axis === 1 && expand);
-                node.set_property('visible', visible);
-              },
+            const state: FlexState<StActor> = {
               visible: node => readProperty(node, 'visible') !== false,
               expands: (node, axis) => node.needs_expand?.(axis) ?? Boolean(readProperty(node, expansion[axis])),
               watch(node, update) {
@@ -624,14 +626,48 @@ export function createStRenderHost(
                   resources.add(() => { if (!destroyed.has(node)) node.disconnect(id); });
                 }
               },
-              orientation: axis => actor.set_property('orientation', axis),
-              spacing: gap => setSpacing(actor, gap),
-              homogeneous: enabled => setFlexHomogeneous(actor, enabled),
+              orientation: axis => grid ? grid.set_orientation(axis) : actor.set_property('orientation', axis),
               inheritExpand(axis, expand) {
                 const key = expansion[axis];
                 if (!('expand' in attributes || Object.keys(attributes).some(k => propertyName(k) === key))) actor.set_property(key, expand);
               },
-            });
+            };
+            if (grid) {
+              mountWeightedFlex(attributes, nodes, growth, resources, {
+                ...state,
+                attach(node, index) {
+                  // A Bin centers non-expanding children. A one-cell homogeneous grid
+                  // fills the slot without overwriting the child's expand bindings.
+                  const inner = new GridLayout!({ column_homogeneous: true, row_homogeneous: true });
+                  const slot = new St.Widget({ layout_manager: inner });
+                  inner.attach(node, 0, 0, 1, 1);
+                  grid.attach(slot, index, 0, 1, 1);
+                  const meta = grid.get_child_meta(actor, slot);
+                  return cell => {
+                    meta.left_attach = cell.column; meta.top_attach = cell.row;
+                    meta.width = cell.columns; meta.height = cell.rows;
+                    slot.set_property('margin_left', cell.left); slot.set_property('margin_top', cell.top);
+                    slot.set_property('x_expand', cell.xExpand); slot.set_property('y_expand', cell.yExpand);
+                    slot.set_property('visible', cell.visible);
+                  };
+                },
+              });
+            } else {
+              mountFlex(attributes, nodes, resources, {
+                ...state,
+                append: node => appendChildren(actor, [node]),
+                separator: () => new St.Widget({ visible: false, reactive: false, can_focus: false }),
+                place(node, axis, size, expand, visible) {
+                  node.set_property('width', axis === 0 ? size : 0);
+                  node.set_property('height', axis === 1 ? size : 0);
+                  node.set_property('x_expand', axis === 0 && expand);
+                  node.set_property('y_expand', axis === 1 && expand);
+                  node.set_property('visible', visible);
+                },
+                spacing: gap => setSpacing(actor, gap),
+                homogeneous: enabled => setFlexHomogeneous(actor, enabled),
+              });
+            }
           } else {
             setSpacing(actor, gridGap);
             for (let index = 0; index < nodes.length; index += gridColumns) {

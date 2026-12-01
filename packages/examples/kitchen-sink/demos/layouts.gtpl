@@ -24,6 +24,11 @@
     <GefLabel text="Second" />
     <GefLabel text="Third" />
   </Flex>
+  <GefLabel text="The second button receives twice as much extra space" />
+  <Flex gap="8">
+    <GtkButton label="Files" grow="1" />
+    <GtkButton label="Details" grow="2" />
+  </Flex>
   <GefLabel text="Resize the window to wrap these topics" />
   <Flex wrap="true" gap="8">
     <GefLabel text="Appearance" />

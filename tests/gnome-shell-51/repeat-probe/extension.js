@@ -2,7 +2,7 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
-import { checkNativeFlex, checkNativeWrap } from './native-flex.js';
+import { checkNativeFlex, checkNativeGrow, checkNativeWrap } from './native-flex.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { createGtplRenderRuntime, createStRenderHost, signal } from './candidate/runtime/src/index.js';
 import { checkNativeRepeat } from './native-repeat.js';
@@ -45,6 +45,20 @@ export default class RepeatProbe extends Extension {
         if (!node.is_mapped()) throw new Error(`Flex child is unmapped (visible: ${node.visible}).`);
         const { x1, x2, y1, y2 } = node.get_allocation_box();
         return direction === 'row' ? [x1, x2 - x1] : [y1, y2 - y1];
+      },
+    });
+    checkNativeGrow({ host, runtime, signal,
+      item: (size, attrs) => host.element('StWidget', { width: size, height: size, ...attrs }, undefined),
+      mount: box => stage.add_child(box),
+      allocate(box, size) {
+        const area = new Clutter.ActorBox();
+        area.init(0, 0, size, size);
+        box.allocate(area);
+      },
+      visible: (node, value) => node.set_property('visible', value),
+      bounds(node, direction) {
+        const slot = node.get_parent().get_allocation_box(), child = node.get_allocation_box();
+        return direction === 'row' ? [slot.x1 + child.x1, child.x2 - child.x1] : [slot.y1 + child.y1, child.y2 - child.y1];
       },
     });
     checkNativeWrap({ host, runtime, signal,

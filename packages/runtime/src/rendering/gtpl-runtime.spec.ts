@@ -113,6 +113,20 @@ describe('createGtplRenderRuntime', () => {
     expect(onPressed).toHaveBeenCalledOnce();
   });
 
+  it('forwards grow to a component root unless the component declares its own grow input', () => {
+    const apply = vi.fn();
+    const host = { ...createHost(), setHostAttributes: apply, onDestroy: () => {} };
+    const components = new ComponentRegistry<Node>()
+      .register('Panel', { create: () => ({}), render: (_, runtime) => runtime.element('Box', {}, undefined) })
+      .register('Gauge', { create: () => ({ amount: 0 }), inputs: [{ member: 'amount', publicName: 'grow' }],
+        render: (instance, runtime) => runtime.text(String(instance.amount)) });
+    const runtime = createGtplRenderRuntime(host, undefined, undefined, new Injector(), components);
+    const root = runtime.element('Panel', { grow: 2 }, undefined);
+    expect(apply).toHaveBeenCalledWith(root, { grow: 2 });
+    expect(runtime.element('Gauge', { grow: 3 }, undefined).value).toBe('3');
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
   it('forwards component host class and style bindings to the native root', () => {
     const applied: Array<{ node: Node; attributes: Readonly<Record<string, unknown>> }> = [];
     const host: GtplRenderHost<Node> = {

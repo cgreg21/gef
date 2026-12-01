@@ -38,6 +38,22 @@ interface FlexBox<Node> {
 
 export const flexAttributes = new Set(['direction', 'gap', 'homogeneous', 'justify']);
 
+// The layout is chosen when the native container is constructed.
+export function wrappingFlex(attrs: Attributes): boolean {
+  if (!('wrap' in attrs) || attrs.wrap === false || attrs.wrap === 'false') return false;
+  if (attrs.wrap !== true && attrs.wrap !== 'true') throw new Error('Flex wrap must be a static "true" or "false".');
+  if ('justify' in attrs && attrs.justify !== 'start') throw new Error('Wrapping Flex supports only static justify="start".');
+  return true;
+}
+
+export function configureFlow(attrs: Attributes, scope: ResourceScope,
+  configure: (axis: Axis, gap: number, equal: boolean) => void): void {
+  const update = (): void => configure(direction(read('direction' in attrs ? attrs.direction : 'row')),
+    gap(read('gap' in attrs ? attrs.gap : 0)), homogeneous(read('homogeneous' in attrs ? attrs.homogeneous : false)));
+  if (['direction', 'gap', 'homogeneous'].some(key => isGtplBinding(attrs[key]))) scope.add(effect(update));
+  else update();
+}
+
 export function mountFlex<Node>(attrs: Attributes, nodes: readonly Node[], scope: ResourceScope, box: FlexBox<Node>): void {
   const justified = 'justify' in attrs;
   const separators: Node[] = [];

@@ -102,7 +102,23 @@ Use `justify` to position the children in the space allocated to a row or column
 | `expand` (on a child) | `true` requests extra space on both axes. Expanding children take precedence over `justify` on the main axis. For a nested group with changing expansion, bind `expand` on the direct item. |
 | `align` | `fill`, `start`, `center` or `end` positions the **Flex container itself** in its parent on both axes. |
 
-All six attributes accept reactive bindings, for example `[justify]="placement.get()"`. Siblings written in the template become separate Flex items; a structural block such as `@for` remains one managed container. Changes to direction, gap or justification preserve the widgets and their bindings. The [Layouts demo](../packages/examples/kitchen-sink/demos/layouts.gtpl) lets you switch modes on the same row. Native GTPL does not yet support wrapping or numeric grow weights.
+All six attributes above accept reactive bindings, for example `[justify]="placement.get()"`. Siblings written in the template become separate Flex items; a structural block such as `@for` remains one managed container. Changes to direction, gap or justification preserve the widgets and their bindings.
+
+### Wrapping Flex
+
+Set `wrap="true"` to let the available width determine how many items fit on a row. In `direction="column"`, give the container a bounded height and items will flow into additional columns. The [Layouts demo](../packages/examples/kitchen-sink/demos/layouts.gtpl) shows both a justified row and a wrapping group.
+
+```html
+<Flex wrap="true" gap="8">
+  <GefLabel text="Appearance" />
+  <GefLabel text="Keyboard shortcuts" />
+  <GefLabel text="Notifications" />
+</Flex>
+```
+
+GTK uses `Gtk.FlowBox`; Shell uses a `St.Widget` with `Clutter.FlowLayout`. Generated Shell projects already pass `{ clutter: Clutter }` to `createStRenderHost`; pass it explicitly in custom hosts. Both lay out visible children in template order and keep the same native children as the allocation changes. The gap applies between rows and columns. Cell sizes and the precise width at which a line breaks depend on the toolkit, theme and children's preferred sizes.
+
+`wrap` selects the native container at creation, so it must be a static `true` or `false` (the default). With wrapping enabled, omit `justify` or use the literal `start`. Bind `direction`, `gap` or `homogeneous` to change them after mounting. Numeric `grow` weights require the TypeScript calculator below.
 
 ## GTPL Grid container
 

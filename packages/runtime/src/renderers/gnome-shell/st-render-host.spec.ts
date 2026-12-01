@@ -473,7 +473,10 @@ describe('createStRenderHost', () => {
 
   it('rejects native Flex options that St BoxLayout cannot implement', () => {
     const host = createStRenderHost(createSt());
-    expect(() => host.element('Flex', { wrap: true }, undefined)).toThrow(/Flex wrap is not supported/);
+    expect(() => host.element('Flex', { wrap: true }, undefined)).toThrow('Clutter.FlowLayout');
+    expect(() => host.element('Flex', { wrap: 'false', justify: 'end' }, undefined)).not.toThrow();
+    expect(() => host.element('Flex', { wrap: { kind: 'binding', get: () => true } }, undefined)).toThrow(/static/);
+    expect(() => host.element('Flex', { wrap: true, justify: 'center' }, undefined)).toThrow(/justify="start"/);
     expect(() => host.element('StButton', { grow: 2 }, undefined)).toThrow(/grow weights are not supported/);
   });
   it('maps static and reactive GTPL Flex alignment to St alignment properties', () => {

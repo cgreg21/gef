@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import Gtk from 'gi:Gtk-4.0';
 import { createGtplRenderRuntime, createGtkRenderHost, Injector, mountGtplTemplate, signal } from '../../dist/runtime/src/index.js';
 import { createGtkUiRegistry } from '../../dist/ui/src/index.js';
-import { checkNativeFlex } from '../native-flex.js';
+import { checkNativeFlex, checkNativeWrap } from '../native-flex.js';
 import { checkNativeRepeat } from '../native-repeat.js';
 import renderSmoke from '../../dist/node-gtk-view.js';
 
@@ -29,6 +29,17 @@ checkNativeFlex({ host, runtime, signal,
   bounds(node, direction) {
     const { x, y, width, height } = node.getAllocation();
     return direction === 'row' ? [x, width] : [y, height];
+  },
+});
+
+checkNativeWrap({ host, runtime, signal,
+  item: () => host.element('GtkBox', { 'width-request': 20, 'height-request': 20 }, undefined),
+  mount() {}, allocate: (box, width, height) => box.allocate(width, height, -1, null),
+  visible: (node, value) => node.setVisible(value),
+  rect(node) {
+    const cell = node.getParent().getAllocation();
+    const { x, y, width, height } = node.getAllocation();
+    return [cell.x + x, cell.y + y, width, height];
   },
 });
 

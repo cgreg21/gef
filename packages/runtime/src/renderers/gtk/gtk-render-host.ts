@@ -1,4 +1,4 @@
-import { flexAttributes, mountFlex } from '../native-flex.js';
+import { configureFlow, flexAttributes, mountFlex, wrappingFlex } from '../native-flex.js';
 import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
@@ -7,6 +7,7 @@ import { classNames, mergeStyleDeclarations, styleDeclarations, styleText } from
 
 export interface GtkActor {
   append?(child: GtkActor): void;
+  insert?(child: GtkActor, position: number): void;
   insert_child_after?(child: GtkActor, sibling: GtkActor | null): void;
   reorder_child_after?(child: GtkActor, sibling: GtkActor | null): void;
   insertChildAfter?(child: GtkActor, sibling: GtkActor | null): void;
@@ -79,6 +80,8 @@ export interface GtkNamespace {
   readonly Orientation?: { readonly HORIZONTAL: number; readonly VERTICAL: number };
   readonly CssProvider?: new () => GtkInlineCssProvider;
   readonly STYLE_PROVIDER_PRIORITY_APPLICATION?: number;
+  readonly FlowBox?: GtkWidgetConstructor;
+  readonly FlowBoxChild?: GtkWidgetConstructor;
   readonly Box: GtkWidgetConstructor;
   readonly Label: GtkWidgetConstructor;
   readonly Button: GtkWidgetConstructor;
@@ -466,7 +469,9 @@ export function createGtkRenderHost(
       scope.add(callback);
     },
     element(name, attributes, child) {
-      const Constructor = constructors[name];
+      const wrap = name === 'Flex' && wrappingFlex(attributes);
+      if (wrap && (!Gtk.FlowBox || !Gtk.FlowBoxChild)) throw new Error('Wrapping Flex requires Gtk.FlowBox and Gtk.FlowBoxChild.');
+      const Constructor = wrap ? Gtk.FlowBox : constructors[name];
       if (!Constructor) throw new Error(`Unknown GTK component "${name}". Register a Gtk or Adw widget constructor.`);
       const properties: Record<string, unknown> = {};
       const events: Array<[string, (...args: unknown[]) => unknown]> = [];
@@ -494,9 +499,7 @@ export function createGtkRenderHost(
         if (attribute === 'grow') {
           throw new Error('GTPL grow weights are not supported by native widgets; use expand="true" for boolean expansion.');
         }
-        if (name === 'Flex' && attribute === 'wrap') {
-          throw new Error('GTPL Flex wrap is not supported by native box widgets; use Grid or the FlexLayout calculator.');
-        }
+        if (name === 'Flex' && attribute === 'wrap') continue;
         if (name === 'Flex' && flexAttributes.has(attribute)) continue;
         if (isSelect && ['options', 'value', 'valueChange'].includes(attribute)) continue;
         if (isTextArea && ['text', 'textChange'].includes(attribute)) continue;
@@ -561,6 +564,11 @@ export function createGtkRenderHost(
       }
 
       if (name === 'Flex') properties.orientation ??= 0;
+      if (wrap) {
+        properties[propertyName('selection-mode', options.api)] = 0;
+        properties[propertyName('activate-on-single-click', options.api)] = false;
+        properties[propertyName('min-children-per-line', options.api)] = 1;
+      }
       if (name === 'HeaderBar' && Constructor === Gtk.Box) properties.orientation ??= 0;
       if (name === 'Sidebar') properties.orientation ??= 1;
       const actor = new Constructor(properties);
@@ -749,7 +757,25 @@ export function createGtkRenderHost(
             disposeWidget(child);
           }
           children.set(actor, nodes);
-          if (name === 'Flex') {
+          if (wrap) {
+            const api = options.api ?? 'gjs';
+            // Gtk.FlowBox otherwise caps long lines at seven children.
+            setProperty(actor, 'max-children-per-line', Math.max(1, nodes.length), api);
+            for (const node of nodes) {
+              const cell = new Gtk.FlowBoxChild!({ focusable: false, child: node });
+              const sync = (): void => setProperty(cell, 'visible', readProperty(node, 'visible', api) !== false, api);
+              scope.add(connectSignal(node, 'notify::visible', sync));
+              sync();
+              if (actor.append) actor.append(cell);
+              else actor.insert!(cell, -1);
+            }
+            configureFlow(attributes, scope, (axis, gap, equal) => {
+              setProperty(actor, 'orientation', axis, api);
+              setProperty(actor, 'row-spacing', gap, api);
+              setProperty(actor, 'column-spacing', gap, api);
+              setProperty(actor, 'homogeneous', equal, api);
+            });
+          } else if (name === 'Flex') {
             const api = options.api ?? 'gjs';
             const expansion = ['hexpand', 'vexpand'] as const;
             const set = (node: GtkActor, key: string, value: unknown): void => setProperty(node, key, value, api);

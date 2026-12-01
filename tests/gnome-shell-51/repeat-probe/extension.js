@@ -2,7 +2,7 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
-import { checkNativeFlex } from './native-flex.js';
+import { checkNativeFlex, checkNativeWrap } from './native-flex.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { createGtplRenderRuntime, createStRenderHost, signal } from './candidate/runtime/src/index.js';
 import { checkNativeRepeat } from './native-repeat.js';
@@ -29,7 +29,7 @@ export default class RepeatProbe extends Extension {
   }
 
   _check(stage) {
-    const host = createStRenderHost(St);
+    const host = createStRenderHost(St, { clutter: Clutter });
     const runtime = createGtplRenderRuntime(host);
     checkNativeFlex({ host, runtime, signal,
       item: attrs => host.element('StWidget', { width: 20, height: 20, ...attrs }, undefined),
@@ -45,6 +45,23 @@ export default class RepeatProbe extends Extension {
         if (!node.is_mapped()) throw new Error(`Flex child is unmapped (visible: ${node.visible}).`);
         const { x1, x2, y1, y2 } = node.get_allocation_box();
         return direction === 'row' ? [x1, x2 - x1] : [y1, y2 - y1];
+      },
+    });
+    checkNativeWrap({ host, runtime, signal,
+      item: () => host.element('StWidget', { width: 20, height: 20 }, undefined),
+      mount: box => stage.add_child(box),
+      allocate(box, width, height, row) {
+        // Negotiate the natural size along the layout's request axis before allocation.
+        if (row) { box.get_preferred_width(-1); box.get_preferred_height(width); }
+        else { box.get_preferred_height(-1); box.get_preferred_width(height); }
+        const area = new Clutter.ActorBox();
+        area.init(0, 0, width, height);
+        box.allocate(area);
+      },
+      visible: (node, value) => node.set_property('visible', value),
+      rect(node) {
+        const { x1, y1, x2, y2 } = node.get_allocation_box();
+        return [x1, y1, x2 - x1, y2 - y1];
       },
     });
     checkNativeRepeat({ host, runtime, signal,

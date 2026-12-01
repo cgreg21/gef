@@ -24,6 +24,13 @@
     <GefLabel text="Second" />
     <GefLabel text="Third" />
   </Flex>
+  <GefLabel text="Resize the window to wrap these topics" />
+  <Flex wrap="true" gap="8">
+    <GefLabel text="Appearance" />
+    <GefLabel text="Keyboard shortcuts" />
+    <GefLabel text="Notifications" />
+    <GefLabel text="Accessibility" />
+  </Flex>
   <GtkSeparator orientation="horizontal" />
   <GtkLabel label="Progress and values" xalign="0" />
   <GtkProgressBar fraction="0.65" show-text="true" text="65%" />

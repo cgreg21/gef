@@ -433,7 +433,7 @@ Les apparences, tailles, animations, thèmes et détails d'accessibilité resten
 
 - La bibliothèque UI comprend actuellement douze composants `Gef*` : Button, Label, Icon, Input, PasswordInput, SearchInput, TextArea, Select, Slider, Checkbox, Switch et ProgressBar.
 - Les conteneurs Flex/Grid sont des éléments GTPL natifs, pas des composants de la bibliothèque `Gef*`.
-- Le retour à la ligne Flex, les poids `grow` par enfant et une justification commune GTK/St ne sont pas exposés dans le renderer GTPL.
+- `Flex` accepte `justify` sur une ligne et `wrap="true"` pour passer automatiquement sur plusieurs lignes ou colonnes. En mode `wrap`, seul `justify="start"` est disponible. Les poids numériques `grow` par enfant restent propres au calculateur TypeScript. Voir le [guide des layouts](ui-layout.md#wrapping-flex).
 - Les breakpoints et calculs responsive sont disponibles dans l'API de layout, mais la reconfiguration native automatique à chaque changement de taille n'est pas fournie par ces exemples.
 - Les visuels de cette page sont des illustrations de documentation et non des captures prises sur un bureau GNOME réel.
 

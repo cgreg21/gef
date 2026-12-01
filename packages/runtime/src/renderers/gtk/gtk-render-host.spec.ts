@@ -513,9 +513,30 @@ describe('createGtkRenderHost', () => {
     expect(() => host.element('Flex', { gap: { kind: 'binding', get: () => 1.5 } }, undefined)).toThrow(/Flex gap/);
   });
 
+  it('collapses a hidden flow cell and disconnects its observer when the Flex is destroyed', () => {
+    const host = createGtkRenderHost({ ...createGtk(), FlowBox: FakeWidget, FlowBoxChild: FakeWidget });
+    const item = host.element('GtkLabel', { visible: false }, undefined) as FakeWidget;
+    const gap = signal(8);
+    const flow = host.element('Flex', { wrap: 'true', gap: { kind: 'binding', get: () => gap.get() } }, item) as FakeWidget;
+    const cell = flow.children[0] as FakeWidget;
+    expect(cell.properties).toMatchObject({ child: item, visible: false, focusable: false });
+    item.set_property('visible', true);
+    item.emit('notify::visible');
+    expect(cell.properties.visible).toBe(true);
+    expect(() => gap.set(-1)).toThrow(/Flex gap/);
+    gap.set(4);
+    expect(flow.properties).toMatchObject({ row_spacing: 4, column_spacing: 4 });
+    host.destroy(flow);
+    expect(item.signals.size).toBe(0);
+    expect(() => gap.set(-1)).not.toThrow();
+  });
+
   it('rejects native Flex options that GTK Box cannot implement', () => {
     const host = createGtkRenderHost(createGtk());
-    expect(() => host.element('Flex', { wrap: true }, undefined)).toThrow(/Flex wrap is not supported/);
+    expect(() => host.element('Flex', { wrap: true }, undefined)).toThrow('Gtk.FlowBox');
+    expect(() => host.element('Flex', { wrap: 'false', justify: 'end' }, undefined)).not.toThrow();
+    expect(() => host.element('Flex', { wrap: { kind: 'binding', get: () => true } }, undefined)).toThrow(/static/);
+    expect(() => host.element('Flex', { wrap: true, justify: 'center' }, undefined)).toThrow(/justify="start"/);
     expect(() => host.element('GtkButton', { grow: 2 }, undefined)).toThrow(/grow weights are not supported/);
   });
   it('maps static and reactive GTPL Flex alignment to GTK alignment properties', () => {

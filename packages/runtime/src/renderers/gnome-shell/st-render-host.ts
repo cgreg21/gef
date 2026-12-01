@@ -1,4 +1,4 @@
-import { flexAttributes, mountFlex } from '../native-flex.js';
+import { configureFlow, flexAttributes, mountFlex, wrappingFlex } from '../native-flex.js';
 import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js';
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
@@ -68,6 +68,12 @@ export interface StPopupMenuNamespace {
 
 export interface StClutterNamespace {
   readonly Text: StWidgetConstructor;
+  readonly FlowLayout?: new (properties: { orientation: number }) => {
+    set_orientation(axis: number): void;
+    set_row_spacing(gap: number): void;
+    set_column_spacing(gap: number): void;
+    set_homogeneous(equal: boolean): void;
+  };
 }
 
 export interface StRenderHostOptions {
@@ -307,7 +313,10 @@ export function createStRenderHost(
       });
     },
     element(name, attributes, children) {
-      const Constructor = name === 'StSelect' ? St.Button : name === 'StTextArea' ? St.ScrollView : constructors[name];
+      const wrap = name === 'Flex' && wrappingFlex(attributes);
+      const FlowLayout = options.clutter?.FlowLayout;
+      if (wrap && !FlowLayout) throw new Error('Wrapping Flex requires Clutter.FlowLayout. Pass { clutter: Clutter } to createStRenderHost.');
+      const Constructor = wrap ? St.Widget : name === 'StSelect' ? St.Button : name === 'StTextArea' ? St.ScrollView : constructors[name];
       if (!Constructor) throw new Error(`Unknown GNOME Shell component "${name}". Register a St widget constructor.`);
       const properties: Record<string, unknown> = {};
       const events: Array<[string, (...args: unknown[]) => unknown]> = [];
@@ -330,9 +339,7 @@ export function createStRenderHost(
         if (attribute === 'grow') {
           throw new Error('GTPL grow weights are not supported by native widgets; use expand="true" for boolean expansion.');
         }
-        if (name === 'Flex' && attribute === 'wrap') {
-          throw new Error('GTPL Flex wrap is not supported by native box widgets; use Grid or the FlexLayout calculator.');
-        }
+        if (name === 'Flex' && attribute === 'wrap') continue;
         if (attribute === 'style') { styleValue = value; continue; }
         if (attribute === 'styleBinding') { styleBindingValue = value; continue; }
         if (attribute === 'classBinding') {
@@ -395,7 +402,9 @@ export function createStRenderHost(
         else properties[propertyName(attribute)] = value;
       }
 
-      if (name === 'Flex') properties.orientation ??= 0;
+      const flow = wrap && FlowLayout ? new FlowLayout({ orientation: 0 }) : undefined;
+      if (flow) properties.layout_manager = flow;
+      else if (name === 'Flex') properties.orientation ??= 0;
       if (name === 'Grid') properties.orientation = 1;
       if (name === 'HeaderBar') properties.orientation ??= 0;
       if (name === 'Sidebar') properties.orientation ??= 1;
@@ -587,7 +596,15 @@ export function createStRenderHost(
             fragmentChildren.delete(children);
             destroyActor(children);
           }
-          if (name === 'Flex') {
+          if (flow) {
+            appendChildren(actor, nodes);
+            configureFlow(attributes, resources, (axis, gap, equal) => {
+              flow.set_orientation(axis);
+              flow.set_row_spacing(gap);
+              flow.set_column_spacing(gap);
+              flow.set_homogeneous(equal);
+            });
+          } else if (name === 'Flex') {
             const expansion = ['x_expand', 'y_expand'] as const;
             mountFlex(attributes, nodes, resources, {
               append: node => appendChildren(actor, [node]),

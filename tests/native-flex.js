@@ -36,3 +36,46 @@ export function checkNativeFlex({ host, runtime, signal, item, mount, allocate, 
     justify.set('end'); check([100, 140, 180]);
   } finally { host.destroy(box); }
 }
+
+// Native themes may add padding to a flow cell. Verify order, line breaks and
+// minimum gaps in the allocated rectangles instead of assuming exact offsets.
+export function checkNativeWrap({ host, runtime, signal, item, mount, allocate, rect, visible }) {
+  const direction = signal('row'), gap = signal(8), equal = signal(false);
+  const items = [item(), item(), item()];
+  const box = host.element('Flex', { wrap: 'true', direction: runtime.bind(() => direction.get()),
+    gap: runtime.bind(() => gap.get()), homogeneous: runtime.bind(() => equal.get()),
+  }, host.fragment(items));
+  try {
+    mount(box);
+    function check(main, lines) {
+      const row = direction.get() === 'row';
+      allocate(box, row ? main : 240, row ? 240 : main, row);
+      let previousLineEnd;
+      for (const line of lines) {
+        let crossStart, mainEnd;
+        for (const index of line) {
+          const bounds = rect(items[index]);
+          const [x, y, w, h] = bounds;
+          const [along, cross, width, height] = row ? bounds : [y, x, h, w];
+          if (!bounds.every(Number.isFinite) || width <= 0 || height <= 0 ||
+            (crossStart !== undefined && Math.abs(cross - crossStart) > 1) ||
+            (mainEnd !== undefined && along < mainEnd + gap.get() - 1) ||
+            (crossStart === undefined && previousLineEnd !== undefined && cross < previousLineEnd + gap.get() - 1)) {
+            throw new Error(`Wrapping Flex ${direction.get()}, size ${main}, gap ${gap.get()}: expected lines ${JSON.stringify(lines)}, got ${JSON.stringify(lines.flat().map(i => rect(items[i])))}`);
+          }
+          crossStart = cross;
+          mainEnd = along + width;
+          previousLineEnd = cross + height;
+        }
+      }
+    }
+    check(240, [[0, 1, 2]]);
+    check(70, [[0, 1], [2]]);
+    visible(items[1], false); check(70, [[0, 2]]);
+    visible(items[1], true); check(70, [[0, 1], [2]]);
+    gap.set(40); check(70, [[0], [1], [2]]);
+    gap.set(8); equal.set(true); check(70, [[0, 1], [2]]);
+    direction.set('column'); check(70, [[0, 1], [2]]);
+    check(240, [[0, 1, 2]]);
+  } finally { host.destroy(box); }
+}

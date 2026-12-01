@@ -1,6 +1,7 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import { checkNativeFlex } from './native-flex.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { createGtplRenderRuntime, createStRenderHost, signal } from './candidate/runtime/src/index.js';
@@ -8,14 +9,38 @@ import { checkNativeRepeat } from './native-repeat.js';
 
 export default class RepeatProbe extends Extension {
   enable() {
+    const stage = Shell.Global.get().stage;
+    const result = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'gef-native-probe']);
+    // Extension enable can run before the first stage map. Clutter skips
+    // allocation of unmapped actors, whose boxes still contain infinity.
+    this._task = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 30, () => {
+      if (!stage.is_mapped()) return GLib.SOURCE_CONTINUE;
+      this._task = 0;
+      try {
+        this._check(stage);
+        GLib.file_set_contents(result, 'ok');
+      } catch (error) {
+        GLib.file_set_contents(result, `${error}\n${error.stack}`);
+      }
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  _check(stage) {
     const host = createStRenderHost(St);
     const runtime = createGtplRenderRuntime(host);
     checkNativeFlex({ host, runtime, signal,
       item: attrs => host.element('StWidget', { width: 20, height: 20, ...attrs }, undefined),
-      mount: box => Main.uiGroup.add_child(box),
-      allocate: (box, size) => box.allocate(new Clutter.ActorBox({ x1: 0, y1: 0, x2: size, y2: size })),
+      mount: box => stage.add_child(box),
+      allocate(box, size) {
+        if (!box.is_mapped()) throw new Error('Flex probe did not map on the Shell stage.');
+        const rect = new Clutter.ActorBox();
+        rect.init(0, 0, size, size);
+        box.allocate(rect);
+      },
       visible: (node, value) => node.set_property('visible', value),
       bounds(node, direction) {
+        if (!node.is_mapped()) throw new Error(`Flex child is unmapped (visible: ${node.visible}).`);
         const { x1, x2, y1, y2 } = node.get_allocation_box();
         return direction === 'row' ? [x1, x2 - x1] : [y1, y2 - y1];
       },
@@ -25,5 +50,8 @@ export default class RepeatProbe extends Extension {
     });
   }
 
-  disable() {} // The synchronous check disposes its actors before enable returns.
+  disable() {
+    if (this._task) GLib.Source.remove(this._task);
+    this._task = 0;
+  }
 }

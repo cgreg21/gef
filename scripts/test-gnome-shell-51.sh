@@ -99,16 +99,26 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
 
   check_cycles() {
     local target="$1" extension_info cycle action expected
+    local result="$XDG_RUNTIME_DIR/gef-native-probe"
     for cycle in 1 2; do
       for action in enable disable; do
         expected=ACTIVE
         if [[ "$action" == disable ]]; then expected=INACTIVE; fi
+        if [[ "$target" == "$probe" && "$action" == enable ]]; then rm -f "$result"; fi
         gnome-extensions "$action" "$target"
         extension_info="$(gnome-extensions info "$target")"
         if ! grep -Fq "State: $expected" <<< "$extension_info"; then
           echo "$target failed to reach $expected (cycle $cycle)." >&2
           printf "%s\n" "$extension_info" >&2
           exit 1
+        fi
+        if [[ "$target" == "$probe" && "$action" == enable ]]; then
+          for attempt in $(seq 1 30); do
+            [[ -f "$result" ]] && break
+            sleep 1
+          done
+          if [[ ! -f "$result" ]]; then echo "Timed out waiting for the mapped Shell probe." >&2; exit 1; fi
+          if [[ "$(cat "$result")" != ok ]]; then cat "$result" >&2; exit 1; fi
         fi
       done
     done

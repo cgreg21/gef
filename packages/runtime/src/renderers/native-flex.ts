@@ -81,7 +81,7 @@ export class FlexWeights<Node extends object> {
 }
 
 interface CellPlacement {
-  column: number; row: number; columns: number; rows: number;
+  axis: Axis; column: number; row: number; columns: number; rows: number;
   xExpand: boolean; yExpand: boolean; left: number; top: number; visible: boolean;
 }
 export type FlexState<Node> = Pick<FlexBox<Node>, 'visible' | 'expands' | 'watch' | 'inheritExpand' | 'orientation'>;
@@ -110,13 +110,13 @@ export function mountWeightedFlex<Node extends object>(attrs: Attributes, nodes:
     items.forEach(({ visible, grow }, i) => {
       const span = visible ? Math.max(1, grow) : 1;
       const leading = visible && offset ? spacing : 0;
-      const next = { column: axis === 0 ? offset : 0, row: axis === 1 ? offset : 0,
+      const next = { axis, column: axis === 0 ? offset : 0, row: axis === 1 ? offset : 0,
         columns: axis === 0 ? span : 1, rows: axis === 1 ? span : 1,
         xExpand: axis === 1 || grow > 0, yExpand: axis === 0 || grow > 0,
         left: axis === 0 ? leading : 0, top: axis === 1 ? leading : 0, visible };
       if (visible) offset += span;
       const prev = last[i];
-      if (prev && prev.column === next.column && prev.row === next.row && prev.columns === next.columns && prev.rows === next.rows &&
+      if (prev && prev.axis === axis && prev.column === next.column && prev.row === next.row && prev.columns === next.columns && prev.rows === next.rows &&
         prev.left === next.left && prev.top === next.top && prev.xExpand === next.xExpand && prev.yExpand === next.yExpand && prev.visible === visible) return;
       cells[i]!(next);
       last[i] = next;

@@ -641,12 +641,24 @@ export function createStRenderHost(
                   const inner = new GridLayout!({ column_homogeneous: true, row_homogeneous: true });
                   const slot = new St.Widget({ layout_manager: inner });
                   inner.attach(node, 0, 0, 1, 1);
-                  grid.attach(slot, index, 0, 1, 1);
+                  grid.attach(slot, index * 2, 0, 1, 1);
                   const meta = grid.get_child_meta(actor, slot);
+                  // Clutter.GridLayout does not include actor margins in its track
+                  // sizes. Give each interior gap its own non-expanding track.
+                  const spacer = index ? new St.Widget({ visible: false, reactive: false, can_focus: false }) : undefined;
+                  if (spacer) grid.attach(spacer, index * 2 - 1, 0, 1, 1);
+                  const spacerMeta = spacer && grid.get_child_meta(actor, spacer);
                   return cell => {
-                    meta.left_attach = cell.column; meta.top_attach = cell.row;
+                    const row = cell.axis === 0;
+                    meta.left_attach = row ? cell.column + index : 0;
+                    meta.top_attach = row ? 0 : cell.row + index;
                     meta.width = cell.columns; meta.height = cell.rows;
-                    slot.set_property('margin_left', cell.left); slot.set_property('margin_top', cell.top);
+                    if (spacer && spacerMeta) {
+                      spacerMeta.left_attach = row ? meta.left_attach - 1 : 0;
+                      spacerMeta.top_attach = row ? 0 : meta.top_attach - 1;
+                      spacer.set_property('width', cell.left); spacer.set_property('height', cell.top);
+                      spacer.set_property('visible', cell.visible && (cell.left > 0 || cell.top > 0));
+                    }
                     slot.set_property('x_expand', cell.xExpand); slot.set_property('y_expand', cell.yExpand);
                     slot.set_property('visible', cell.visible);
                   };

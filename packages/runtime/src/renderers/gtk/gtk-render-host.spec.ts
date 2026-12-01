@@ -187,7 +187,8 @@ class FakeStringList {
 
 class FakeTextBuffer extends FakeWidget {
   text = '';
-  set_text(value: string): void { this.text = value; this.emit('changed'); }
+  writes = 0;
+  set_text(value: string): void { this.writes++; this.text = value; this.emit('changed'); }
 }
 
 class FakeTextView extends FakeWidget {
@@ -390,9 +391,11 @@ describe('createGtkRenderHost', () => {
     }, undefined) as FakeTextView;
 
     expect(view.buffer.text).toBe('first line\nsecond line');
+    expect(view.buffer.writes).toBe(1);
     value.set('external update');
     expect(view.buffer.text).toBe('external update');
     view.buffer.set_text('typed\nby user');
+    expect(view.buffer.writes).toBe(3);
     expect(changed).toEqual(['typed\nby user']);
     expect(value.get()).toBe('typed\nby user');
     host.destroy(view);

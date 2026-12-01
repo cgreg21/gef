@@ -85,7 +85,7 @@ npm run test:node-gtk:availability
 npm run test:kitchen-sink
 ```
 
-La CI exécute aussi des contrôles de packaging natifs sur Linux, Windows et macOS. Un test de packaging sur une plateforme ne valide pas les dépendances ou le comportement natif d'une autre plateforme.
+Les jobs Linux, GTK4 et GNOME Shell 51 sont actifs. Les jobs Windows et macOS sont actuellement suspendus dans la CI ; leurs anciens résultats ne constituent pas une validation des changements récents. Un test de packaging sur une plateforme ne valide pas les dépendances ou le comportement natif d'une autre plateforme. Les [critères de release](release-criteria.md) précisent les preuves attendues avant publication.
 
 ## Limites actuelles
 

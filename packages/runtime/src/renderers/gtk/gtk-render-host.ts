@@ -694,6 +694,9 @@ export function createGtkRenderHost(
         const syncText = (): void => {
           const value = isGtplBinding(textValue) ? textValue.get() : textValue ?? '';
           if (typeof value !== 'string') throw new Error('GtkTextView text must be a string.');
+          // A native edit can synchronously update the binding during "changed".
+          // Replacing identical text here invalidates GTK's in-progress iterators.
+          if (value === readText()) return;
           updating = true;
           try {
             if (buffer.set_text) buffer.set_text(value, -1);

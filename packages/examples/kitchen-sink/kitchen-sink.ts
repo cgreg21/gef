@@ -4,43 +4,23 @@ import Gtk from 'gi:Gtk-4.0';
 import GLib from 'gi:GLib-2.0';
 import {
   createGtkRenderHost,
-  mountGtplTemplate,
   Router,
   type GtkActor,
-  type GtplRenderFunction,
   type GtplRenderView,
 } from '../../runtime/src/index.js';
-import overview from './demos/overview.js';
-import actions from './demos/actions.js';
-import forms from './demos/forms.js';
-import preferences from './demos/preferences.js';
-import layouts from './demos/layouts.js';
 import { createKitchenSinkComponents } from './components.js';
-
-interface Demo {
-  readonly id: string;
-  readonly title: string;
-  readonly source: string;
-  readonly render: GtplRenderFunction<Record<string, never>, GtkActor>;
-}
+import { createKitchenSinkDemos, type KitchenSinkDemo } from './demos.js';
+import { createNoteStorage, notesFilePath } from './apps/note-storage.js';
 
 Gtk.init();
 
-const demos: readonly Demo[] = [
-  { id: 'overview', title: 'Overview', source: 'overview.gtpl', render: overview },
-  { id: 'actions', title: 'Actions', source: 'actions.gtpl', render: actions },
-  { id: 'forms', title: 'Forms', source: 'forms.gtpl', render: forms },
-  { id: 'preferences', title: 'Preferences', source: 'preferences.gtpl', render: preferences },
-  { id: 'layouts', title: 'Layouts', source: 'layouts.gtpl', render: layouts },
-];
+const demos = createKitchenSinkDemos(createNoteStorage(notesFilePath()));
 
 const host = createGtkRenderHost(Gtk, { api: 'node-gtk' });
 const components = createKitchenSinkComponents();
 const views = new Map<string, GtplRenderView<GtkActor>>();
 for (const demo of demos) {
-  views.set(demo.id, mountGtplTemplate(
-    {}, demo.render, host, undefined, undefined, undefined, components,
-  ));
+  views.set(demo.id, demo.mount(host, components));
 }
 
 const router = new Router<GtkActor>(demos.map((demo) => ({
@@ -93,7 +73,7 @@ if (!firstDemo) throw new Error('Kitchen Sink requires at least one demo.');
 
 let selectedDemo = firstDemo;
 
-function selectDemo(demo: Demo): void {
+function selectDemo(demo: KitchenSinkDemo): void {
   router.navigate(`/${demo.id}`);
 }
 
@@ -121,38 +101,61 @@ backButton.on('clicked', () => router.back());
 forwardButton.on('clicked', () => router.forward());
 
 sourceButton.on('clicked', () => {
-  const sourcePath = resolve(
-    process.cwd(),
-    'packages/examples/kitchen-sink/demos',
-    selectedDemo.source,
-  );
-  const source = readFileSync(sourcePath, 'utf8');
   const sourceWindow = new Gtk.Window({
-    title: `GTPL source — ${selectedDemo.title}`,
+    title: `Source - ${selectedDemo.title}`,
     transientFor: window,
     modal: true,
     defaultWidth: 760,
     defaultHeight: 620,
   });
-  const scroll = new Gtk.ScrolledWindow();
-  const code = new Gtk.Label({
-    label: source,
-    xalign: 0,
-    yalign: 0,
-    selectable: true,
-    wrap: false,
-    marginTop: 16,
-    marginBottom: 16,
-    marginStart: 16,
-    marginEnd: 16,
-  });
-
-  scroll.setChild(code);
-  sourceWindow.setChild(scroll);
+  const tabs = new Gtk.Notebook();
+  for (const file of selectedDemo.sources) {
+    const sourcePath = resolve(process.cwd(), 'packages/examples/kitchen-sink', file);
+    let source: string;
+    try { source = readFileSync(sourcePath, 'utf8'); }
+    catch (error) { source = `Could not read ${file}: ${String(error)}`; }
+    const scroll = new Gtk.ScrolledWindow();
+    const code = new Gtk.Label({
+      label: source,
+      xalign: 0,
+      yalign: 0,
+      selectable: true,
+      wrap: false,
+      marginTop: 16,
+      marginBottom: 16,
+      marginStart: 16,
+      marginEnd: 16,
+    });
+    scroll.setChild(code);
+    tabs.appendPage(scroll, new Gtk.Label({ label: file }));
+  }
+  sourceWindow.setChild(tabs);
   sourceWindow.present();
 });
 
+let discardOnClose = false;
+let closeDialog: any;
 window.on('close-request', () => {
+  if (!discardOnClose && demos.some((demo) => demo.hasUnsavedChanges?.())) {
+    if (closeDialog) { closeDialog.present(); return true; }
+    closeDialog = new Gtk.MessageDialog({
+      transientFor: window, modal: true,
+      text: 'Discard unsaved notes?',
+      secondaryText: 'Return to Notes to save your changes, or discard them and close.',
+      messageType: Gtk.MessageType.WARNING,
+      buttons: Gtk.ButtonsType.NONE,
+    });
+    closeDialog.addButton('Cancel', Gtk.ResponseType.CANCEL);
+    closeDialog.addButton('Discard and close', Gtk.ResponseType.ACCEPT);
+    closeDialog.setDefaultResponse(Gtk.ResponseType.CANCEL);
+    closeDialog.on('response', (response: number) => {
+      closeDialog.destroy();
+      closeDialog = undefined;
+      if (response === Gtk.ResponseType.ACCEPT) { discardOnClose = true; window.close(); }
+    });
+    closeDialog.present();
+    return true;
+  }
   stopRouter();
   for (const view of views.values()) view.dispose();
   loop.quit();

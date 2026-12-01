@@ -7,6 +7,7 @@ Use this index to find the guide for each part of the framework.
 - [Getting started](getting-started.md) — create, build and validate a first extension.
 - [CLI reference](cli-reference.md) — command syntax, behavior and exit statuses.
 - [Development roadmap](roadmap.md) — implemented work and remaining alpha tasks.
+- [Release criteria](release-criteria.md) — alpha publication gates, supported scope and requirements for leaving alpha.
 
 ## UI
 
@@ -19,6 +20,7 @@ Use this index to find the guide for each part of the framework.
 
 - [GTPL language](gtpl-language.md) — template syntax, expressions, control flow and source locations.
 - [Semantic analysis](semantic-analysis.md) — component contracts, identifiers and template scopes.
+- [TypeScript and native compilation](typescript-compiler.md) — TypeScript frontend, shared UI IR and experimental GTK4 C backend.
 - [Components, directives and pipes](components.md) — declarations, inputs, outputs and runtime registration.
 
 ## Runtime and distribution

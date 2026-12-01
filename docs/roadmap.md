@@ -4,6 +4,17 @@ Cette roadmap présente les priorités du framework. Les cases cochées correspo
 
 **Statut : alpha.** Les API et le périmètre peuvent encore évoluer.
 
+## Prochaines étapes et validation
+
+Les numéros P0 à P7 regroupent les chantiers ; ils ne constituent pas une séquence de livraison stricte. Priorités restantes :
+
+1. Valider chaque commit livré sur les jobs Linux, GTK4 et GNOME Shell 51. Les jobs Windows et macOS sont actuellement suspendus ; les validations historiques citées plus bas ne prouvent pas leur fonctionnement continu.
+2. Achever le parcours de distribution depuis le package npm installé et appliquer les [critères de release](release-criteria.md).
+3. Compléter les exemples d'applications et préciser les comportements attendus pour fermer la parité GTK/GJS et les options de layout restantes.
+4. Faire progresser le backend C expérimental vers un modèle d'état typé et des bindings dynamiques avant d'envisager la traduction de logique TypeScript.
+
+Les exemples Tasks, Notes et Calculator et le correctif de synchronisation TextBuffer sont implémentés localement. Validation locale du 1er décembre 2026 : 634 tests réussis (`npm test -- --maxWorkers=1 --testTimeout=20000`), lint, vérification des types, build des neuf templates et smoke test interactif Node-GTK des huit écrans. Leur validation distante reste à effectuer après publication d'un commit autorisé sur le dépôt.
+
 ## P0 — Stabilisation
 
 - [x] Corriger les erreurs de parsing TypeScript/ESLint dans le générateur CLI (commit `954c7a9`).
@@ -44,6 +55,7 @@ Cette roadmap présente les priorités du framework. Les cases cochées correspo
 - [x] Fournir des diagnostics avec fichier, ligne et colonne.
 - [x] Rendre les déclarations `@let` réactives : getters lexicaux recalculés à chaque lecture dans les bindings, interpolations et gestionnaires d'événements ; déclarations chaînées et portées imbriquées couvertes (commit `4d4c2107`, CI `45579719593`, quatre jobs réussis).
 - [x] Gérer le cycle de vie et le nettoyage des ressources natives.
+- [x] Éviter la réécriture du TextBuffer GTK lors de la remontée d'une saisie identique vers le binding : préserver les itérateurs natifs et le curseur, avec régression sur le nombre d'écritures et smoke test du véritable éditeur de notes.
 - [ ] Uniformiser les comportements des renderers GTK et GJS sans mélanger leurs API.
 - [x] Refuser explicitement un `@for` St lorsque son conteneur ne fournit pas les API natives d'ajout/suppression d'enfants, au lieu de réussir silencieusement sans afficher les lignes ; test de régression aligné sur le contrat strict du renderer GTK.
 - [x] Aligner le rollback des branches conditionnelles et `switch` : si l'attachement natif St échoue, détruire le nœud rendu avant de propager l'erreur ; tests de parité ciblés ajoutés côté GNOME Shell.
@@ -105,14 +117,16 @@ Cette roadmap présente les priorités du framework. Les cases cochées correspo
 - [ ] Simplifier les autres guides et harmoniser la documentation.
 - [x] Documenter les limites et les prérequis de chaque runtime (guide docs/runtimes.md).
 - [ ] Ajouter au Kitchen Sink des exemples d'applications complètes, construits avec les composants et les API publiques de GEF :
-  - [ ] Liste de tâches : création, modification, suppression, filtres et état terminé.
-  - [ ] Gestionnaire de notes : liste, recherche, édition et sauvegarde locale.
-  - [ ] Calculatrice : opérations de base, affichage et gestion des erreurs de saisie.
+  - [x] Liste de tâches : création, modification, suppression, filtres et état terminé. État conservé en mémoire pendant la navigation, validation des titres, annulation de l'édition et liste GTPL à clés stables.
+  - [x] Gestionnaire de notes : liste, recherche, édition et sauvegarde locale. Fichier dans le dossier de données utilisateur, remplacement après écriture, refus d'écraser un fichier illisible, conservation des brouillons en cas d'erreur et protection des changements non sauvegardés.
+  - [x] Calculatrice : opérations de base, affichage et gestion des erreurs de saisie. Nombres décimaux finis, division par zéro, dépassements numériques et remise à zéro ; aucune évaluation du texte saisi comme du code.
   - [ ] Éditeur de texte : édition, ouverture/enregistrement de fichiers et état modifié.
   - [ ] Gestionnaire de recettes : catalogue, recherche, détails, ingrédients et étapes.
   - [ ] Ajouter d'autres exemples ciblés selon les composants et besoins démontrés (par exemple gestionnaire de favoris, suivi de dépenses ou carnet d'adresses).
   - [ ] Pour chaque exemple, fournir une interface utilisable, des données de démonstration et l'accès au code TypeScript/GTPL correspondant.
   - [ ] Garder les exemples indépendants et simples à parcourir depuis la navigation du Kitchen Sink.
+- [x] Partager le catalogue des huit écrans entre le shell et son smoke test ; ajouter les routes `/tasks`, `/notes` et `/calculator`, préserver leur état en navigation et afficher les sources GTPL et TypeScript par onglets.
+- [x] Compiler automatiquement tous les templates du dossier de démonstration ; exécuter les interactions Tasks/Notes/Calculator dans le smoke test Node-GTK, ajouté au job GTK Linux actif. Les règles métier, les erreurs de stockage et la relecture d'un vrai fichier possèdent leurs tests unitaires.
 
 ## P6 — CLI et distribution
 
@@ -133,7 +147,8 @@ Cette roadmap présente les priorités du framework. Les cases cochées correspo
 - [x] Améliorer la validation de configuration et les messages d'erreur.
   Validation stricte de `gef.json` et tests des cas invalides ajoutés ; fixture de packaging réaligné sur le schéma requis (CI `45434415606`, quatre jobs réussis).
 - [ ] Vérifier les packages npm et les distributions autonomes sur leurs plateformes natives.
-- [ ] Définir les critères de sortie de l'alpha et préparer une version stable.
+- [x] Définir les critères de publication alpha et de sortie de l'alpha, les plateformes concernées et les preuves requises dans [les critères de release](release-criteria.md).
+- [ ] Satisfaire les critères de sortie de l'alpha et préparer une version stable ; la définition des critères ne vaut pas validation.
 
 ## Résultats du scan Angular et Angular CLI
 

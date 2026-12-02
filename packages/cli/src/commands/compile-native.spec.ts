@@ -6,7 +6,7 @@ vi.mock('../../../compiler/src/index.js', async (importOriginal) => {
   return { ...actual, compileGtkNative: vi.fn() };
 });
 
-import { compileGtkNative, emitGtkC } from '../../../compiler/src/index.js';
+import { compileGtkNative, emitGtkRust } from '../../../compiler/src/index.js';
 import { runCompileNative } from './compile-native.js';
 
 const compile = vi.mocked(compileGtkNative);
@@ -53,9 +53,9 @@ describe('gef compile-native', () => {
     ['<GtkGrid><GtkLabel row="1" column="2" label="Cell" /></GtkGrid>', 'gtk_grid_attach'],
     ['<GtkSeparator orientation="vertical" />', 'gtk_separator_new'],
     ['<GtkScrolledWindow minContentWidth="240"><GtkLabel label="Content" /></GtkScrolledWindow>', 'gtk_scrolled_window_set_child'],
-  ])('passes supported native template %s through strict validation and C generation', async (source, nativeCall) => {
+  ])('passes supported native template %s through strict validation and Rust generation', async (source, nativeCall) => {
     compile.mockImplementation(async (nodes, options) => {
-      const generated = emitGtkC(nodes);
+      const generated = emitGtkRust(nodes);
       expect(generated.source).toContain(nativeCall);
       return { success: generated.success, outputFile: options.outputFile, diagnostics: generated.diagnostics };
     });

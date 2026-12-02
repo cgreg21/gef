@@ -15,10 +15,11 @@ A Linux check or an old successful run does not validate current native support
 on another operating system. Restore and pass each platform's native jobs before
 including it in a supported release matrix.
 
-The GTK4 C backend is experimental. It compiles supported static GTPL views and
-links explicitly supplied C callbacks. It does not translate TypeScript method
-bodies or implement general reactive native bindings. Its progress is tracked
-separately from the GJS and Node-GTK release gates.
+The GTK4 Rust backend is experimental. It compiles supported static GTPL views
+to Rust using GTK's C ABI and can link explicitly supplied C callbacks. It does
+not translate TypeScript method bodies or implement general reactive native
+bindings. Its progress is tracked separately from the GJS and Node-GTK release
+gates.
 
 ## Publishing an alpha
 
@@ -37,7 +38,7 @@ Before publishing a version to the npm `next` channel:
   open/edit/save text files (including unsaved drafts and external changes),
   and search/filter recipes with their ingredients and steps.
   Use temporary storage for automated persistence tests.
-- Pass the experimental native backend's C-to-ELF check when it is included in
+- Pass the experimental native backend's Rust-to-ELF check when it is included in
   the package. Describe its limits explicitly.
 - Verify that the release tag matches the package version and document breaking
   changes, prerequisites and known limitations before publishing.
@@ -79,9 +80,9 @@ In addition to the alpha publication checks:
 - Resolve release-blocking correctness failures and review measured performance
   changes against a baseline from the same environment.
 
-The native C compiler does not need to be stable for the Node-GTK/GJS framework
-to leave alpha, provided it remains explicitly experimental and its exports and
-documentation make that status clear.
+The experimental native Rust backend does not need to be stable for the
+Node-GTK/GJS framework to leave alpha, provided its status, exports and
+documentation make that distinction clear.
 
 ## Local checks
 

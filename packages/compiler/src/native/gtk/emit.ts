@@ -1,12 +1,13 @@
+import { Buffer } from 'node:buffer';
 import type { ExpressionNode } from '../../gtpl/ast/expression.js';
 import type { UiElement, UiNode } from '../../ir/ui.js';
 
-export interface GtkCOptions {
+export interface GtkRustOptions {
   /** Maps TypeScript handler method names to externally implemented C callback symbols. */
   readonly callbacks?: Readonly<Record<string, string>>;
 }
 
-export interface GtkCResult {
+export interface GtkRustResult {
   readonly success: boolean;
   readonly source: string;
   readonly diagnostics: readonly string[];
@@ -16,14 +17,21 @@ const alignments = ['fill', 'start', 'end', 'center', 'baseline'] as const;
 const margins = ['marginTop', 'marginBottom', 'marginStart', 'marginEnd'] as const;
 const booleanValues = ['true', 'false'];
 
-/** Native element names accepted by the static GTK4 C backend. */
+/** Native element names accepted by the static GTK4 Rust backend. */
 export const GTK_NATIVE_ELEMENTS = [
   'GtkBox', 'GtkGrid', 'GtkScrolledWindow', 'GtkLabel',
   'GtkButton', 'GtkEntry', 'GtkCheckButton', 'GtkSeparator',
 ] as const;
 
-function cString(value: string): string {
-  return JSON.stringify(value).replace(/\\u2028/g, '\\u2028').replace(/\\u2029/g, '\\u2029');
+function rustCString(value: string): string {
+  const bytes = Buffer.from(`${value}\0`, 'utf8');
+  const literal = [...bytes].map((byte) => {
+    if (byte === 0x22) return '\\"';
+    if (byte === 0x5c) return '\\\\';
+    if (byte >= 0x20 && byte <= 0x7e) return String.fromCharCode(byte);
+    return `\\x${byte.toString(16).padStart(2, '0')}`;
+  }).join('');
+  return `b"${literal}".as_ptr() as *const c_char`;
 }
 
 type StaticValue = string | number | boolean | null;
@@ -115,7 +123,8 @@ function emitCommonProperties(element: UiElement, id: string, lines: string[], r
       report(`${element.component} ${name} must be one of: ${alignments.join(', ')}; received "${value}".`);
       continue;
     }
-    lines.push(`gtk_widget_set_${name}(${id}, GTK_ALIGN_${value.toUpperCase()});`);
+    const alignmentsByValue = { fill: 0, start: 1, end: 2, center: 3, baseline: 4 } as const;
+    lines.push(`gtk_widget_set_${name}(${id}, ${alignmentsByValue[value as keyof typeof alignmentsByValue]});`);
   }
 
   const visible = staticProperty(element, 'visible');
@@ -123,17 +132,17 @@ function emitCommonProperties(element: UiElement, id: string, lines: string[], r
     if (!['true', 'false'].includes(visible)) {
       report(`${element.component} visible must be "true" or "false"; received "${visible}".`);
     } else {
-      lines.push(`gtk_widget_set_visible(${id}, ${visible});`);
+      lines.push(`gtk_widget_set_visible(${id}, ${visible === 'true' ? 1 : 0});`);
     }
   }
 }
 
-/** Emit a small, deliberately static GTK4 C application from UI IR. */
-export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): GtkCResult {
+/** Emit a small, deliberately static GTK4 Rust application from UI IR. */
+export function emitGtkRust(nodes: readonly UiNode[], options: GtkRustOptions = {}): GtkRustResult {
   const diagnostics: string[] = [];
   const lines: string[] = [];
   let nextId = 0;
-  const callbackSymbols = new Set<string>();
+  const callbackBindings = new Map<string, string>();
   const report = (message: string): void => { diagnostics.push(message); };
   const commonProperties = [...margins, 'halign', 'valign', 'visible'];
 
@@ -143,11 +152,11 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
       return undefined;
     }
     if (element.references.length) {
-      report(`${element.component} references are not supported by the static C backend.`);
+      report(`${element.component} references are not supported by the static Rust backend.`);
     }
     for (const property of element.properties) {
       if (property.value.kind === 'binding' && staticProperty(element, property.name) === undefined) {
-        report(`Property binding "${property.name}" is not a compile-time constant supported by the static C backend.`);
+        report(`Property binding "${property.name}" is not a compile-time constant supported by the static Rust backend.`);
       }
     }
 
@@ -156,23 +165,24 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
     const label = staticProperty(element, 'label');
     const text = staticProperty(element, 'text');
     if (element.component === 'GtkScrolledWindow') {
-      lines.push(`GtkWidget *${id} = gtk_scrolled_window_new();`);
+      lines.push(`let ${id} = gtk_scrolled_window_new();`);
       const policies = ['never', 'automatic', 'always', 'external'];
       const scrollbarPolicies = (['hscrollbarPolicy', 'vscrollbarPolicy'] as const).map((name) => {
         const value = staticProperty(element, name) ?? 'automatic';
         if (!policies.includes(value)) {
           report(`GtkScrolledWindow ${name} must be one of: ${policies.join(', ')}; received "${value}".`);
         }
-        return `GTK_POLICY_${policies.includes(value) ? value.toUpperCase() : 'AUTOMATIC'}`;
+        const values = { never: 0, always: 1, external: 2, automatic: 3 } as const;
+        return String(values[value as keyof typeof values] ?? values.automatic);
       });
-      lines.push(`gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(${id}), ${scrollbarPolicies[0]}, ${scrollbarPolicies[1]});`);
+      lines.push(`gtk_scrolled_window_set_policy(${id}, ${scrollbarPolicies[0]}, ${scrollbarPolicies[1]});`);
       for (const name of ['minContentWidth', 'minContentHeight'] as const) {
         const value = staticProperty(element, name);
         if (value === undefined) continue;
         if (!/^[0-9]+$/.test(value)) {
           report(`GtkScrolledWindow ${name} must be a non-negative integer; received "${value}".`);
         } else {
-          lines.push(`gtk_scrolled_window_set_${name === 'minContentWidth' ? 'min_content_width' : 'min_content_height'}(GTK_SCROLLED_WINDOW(${id}), ${value});`);
+          lines.push(`gtk_scrolled_window_set_${name === 'minContentWidth' ? 'min_content_width' : 'min_content_height'}(${id}, ${value});`);
         }
       }
       for (const property of element.properties) {
@@ -187,7 +197,7 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
       for (const property of element.properties) {
         if (!commonProperties.includes(property.name)) report(`Unsupported GtkGrid property "${property.name}".`);
       }
-      lines.push(`GtkWidget *${id} = gtk_grid_new();`);
+      lines.push(`let ${id} = gtk_grid_new();`);
     } else if (element.component === 'GtkBox') {
       const orientation = staticProperty(element, 'orientation') ?? 'horizontal';
       const spacing = staticProperty(element, 'spacing') ?? '0';
@@ -198,7 +208,7 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
           report(`Unsupported GtkBox property "${property.name}".`);
         }
       }
-      lines.push(`GtkWidget *${id} = gtk_box_new(GTK_ORIENTATION_${orientation.toUpperCase()}, ${/^-?[0-9]+$/.test(spacing) ? spacing : '0'});`);
+      lines.push(`let ${id} = gtk_box_new(${orientation === 'vertical' ? 1 : 0}, ${/^-?[0-9]+$/.test(spacing) ? spacing : '0'});`);
     } else if (element.component === 'GtkLabel') {
       for (const property of element.properties) {
         if (property.name !== 'label' && ![...commonProperties, ...placementProperties].includes(property.name)) report(`Unsupported GtkLabel property "${property.name}".`);
@@ -208,23 +218,23 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
         .map((part) => part.kind === 'text' ? part.value : '');
       const hasExpression = element.children.some((node) => node.kind === 'text'
         && node.parts.some((part) => part.kind === 'expression'));
-      if (hasExpression) report('GtkLabel interpolation is not supported by the static C backend.');
-      if (element.children.some((node) => node.kind !== 'text')) report('GtkLabel element children are not supported by the static C backend.');
+      if (hasExpression) report('GtkLabel interpolation is not supported by the static Rust backend.');
+      if (element.children.some((node) => node.kind !== 'text')) report('GtkLabel element children are not supported by the static Rust backend.');
       const content = childText.join('');
       if (label !== undefined && content.trim()) report('GtkLabel cannot combine a label property with child text.');
-      lines.push(`GtkWidget *${id} = gtk_label_new(${cString(label ?? content)});`);
+      lines.push(`let ${id} = gtk_label_new(${rustCString(label ?? content)});`);
     } else if (element.component === 'GtkButton' || element.component === 'GtkCheckButton') {
       for (const property of element.properties) {
         if (property.name !== 'label' && !(element.component === 'GtkCheckButton' && property.name === 'active') && ![...commonProperties, ...placementProperties].includes(property.name)) report(`Unsupported ${element.component} property "${property.name}".`);
       }
       if (element.children.length) report(`${element.component} child nodes are not supported; use its static label property.`);
       const constructor = element.component === 'GtkButton' ? 'gtk_button_new_with_label' : 'gtk_check_button_new_with_label';
-      lines.push(`GtkWidget *${id} = ${constructor}(${cString(label ?? '')});`);
+      lines.push(`let ${id} = ${constructor}(${rustCString(label ?? '')});`);
       if (element.component === 'GtkCheckButton') {
         const active = staticProperty(element, 'active');
         if (active !== undefined) {
           if (!booleanValues.includes(active)) report(`GtkCheckButton active must be "true" or "false"; received "${active}".`);
-          else lines.push(`gtk_check_button_set_active(GTK_CHECK_BUTTON(${id}), ${active});`);
+          else lines.push(`gtk_check_button_set_active(${id}, ${active === 'true' ? 1 : 0});`);
         }
       }
     } else if (element.component === 'GtkEntry') {
@@ -232,16 +242,16 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
         if (!['text', 'placeholderText', 'editable', 'visibility'].includes(property.name) && ![...commonProperties, ...placementProperties].includes(property.name)) report(`Unsupported GtkEntry property "${property.name}".`);
       }
       if (element.children.length) report('GtkEntry child nodes are not supported.');
-      lines.push(`GtkWidget *${id} = gtk_entry_new();`);
-      if (text !== undefined) lines.push(`gtk_editable_set_text(GTK_EDITABLE(${id}), ${cString(text)});`);
+      lines.push(`let ${id} = gtk_entry_new();`);
+      if (text !== undefined) lines.push(`gtk_editable_set_text(${id}, ${rustCString(text)});`);
       const placeholder = staticProperty(element, 'placeholderText');
-      if (placeholder !== undefined) lines.push(`gtk_entry_set_placeholder_text(GTK_ENTRY(${id}), ${cString(placeholder)});`);
+      if (placeholder !== undefined) lines.push(`gtk_entry_set_placeholder_text(${id}, ${rustCString(placeholder)});`);
       for (const name of ['editable', 'visibility'] as const) {
         const value = staticProperty(element, name);
         if (value === undefined) continue;
         if (!booleanValues.includes(value)) report(`GtkEntry ${name} must be "true" or "false"; received "${value}".`);
-        else if (name === 'editable') lines.push(`gtk_editable_set_editable(GTK_EDITABLE(${id}), ${value});`);
-        else lines.push(`gtk_entry_set_visibility(GTK_ENTRY(${id}), ${value});`);
+        else if (name === 'editable') lines.push(`gtk_editable_set_editable(${id}, ${value === 'true' ? 1 : 0});`);
+        else lines.push(`gtk_entry_set_visibility(${id}, ${value === 'true' ? 1 : 0});`);
       }
     } else {
       const orientation = staticProperty(element, 'orientation') ?? 'horizontal';
@@ -254,7 +264,7 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
         }
       }
       if (element.children.length) report('GtkSeparator child nodes are not supported.');
-      lines.push(`GtkWidget *${id} = gtk_separator_new(GTK_ORIENTATION_${['horizontal', 'vertical'].includes(orientation) ? orientation.toUpperCase() : 'HORIZONTAL'});`);
+      lines.push(`let ${id} = gtk_separator_new(${orientation === 'vertical' ? 1 : 0});`);
     }
 
     for (const event of element.events) {
@@ -271,21 +281,25 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
       const method = event.handler.callee.property;
       const symbol = options.callbacks?.[method];
       if (!symbol || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(symbol)) {
-        report(`GtkButton event handler "${method}" requires a valid native callback symbol in GtkCOptions.callbacks.`);
+        report(`GtkButton event handler "${method}" requires a valid native callback symbol in GtkRustOptions.callbacks.`);
         continue;
       }
-      callbackSymbols.add(symbol);
-      lines.push(`g_signal_connect(${id}, "clicked", G_CALLBACK(${symbol}), NULL);`);
+      let binding = callbackBindings.get(symbol);
+      if (!binding) {
+        binding = `gef_callback_${callbackBindings.size}`;
+        callbackBindings.set(symbol, binding);
+      }
+      lines.push(`g_signal_connect_data(${id}, ${rustCString('clicked')}, ${binding} as *const () as *const c_void, std::ptr::null_mut(), std::ptr::null(), 0);`);
     }
 
     emitCommonProperties(element, id, lines, report);
     if (parent) {
       if (parent.component === 'GtkGrid' && position) {
-        lines.push(`gtk_grid_attach(GTK_GRID(${parent.id}), ${id}, ${position.column}, ${position.row}, ${position.columnSpan}, ${position.rowSpan});`);
+        lines.push(`gtk_grid_attach(${parent.id}, ${id}, ${position.column}, ${position.row}, ${position.columnSpan}, ${position.rowSpan});`);
       } else if (parent.component === 'GtkBox') {
-        lines.push(`gtk_box_append(GTK_BOX(${parent.id}), ${id});`);
+        lines.push(`gtk_box_append(${parent.id}, ${id});`);
       } else if (parent.component === 'GtkScrolledWindow') {
-        lines.push(`gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(${parent.id}), ${id});`);
+        lines.push(`gtk_scrolled_window_set_child(${parent.id}, ${id});`);
       } else {
         report(`${parent.component} cannot contain child widgets.`);
       }
@@ -317,7 +331,7 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
           childIndex++;
         }
         else if (child.kind !== 'text' || child.parts.some((part) => part.kind !== 'text' || part.value.trim())) {
-          report(`GtkBox child node "${child.kind}" is not supported by the static C backend.`);
+          report(`GtkBox child node "${child.kind}" is not supported by the static Rust backend.`);
         }
       }
     }
@@ -327,32 +341,75 @@ export function emitGtkC(nodes: readonly UiNode[], options: GtkCOptions = {}): G
   const roots = nodes.filter((node) => node.kind !== 'text'
     || node.parts.some((part) => part.kind !== 'text' || part.value.trim()));
   if (roots.length !== 1 || roots[0]?.kind !== 'element') {
-    report('The GTK C backend requires exactly one root element.');
+    report('The GTK Rust backend requires exactly one root element.');
   } else {
     const root = emitElement(roots[0]);
-    if (root) lines.push(`gtk_window_set_child(GTK_WINDOW(window), ${root});`);
+    if (root) lines.push(`gtk_window_set_child(window, ${root});`);
   }
 
+  const declarations = [
+    'use std::os::raw::{c_char, c_int, c_ulong, c_void};',
+    '',
+    'extern "C" {',
+    '  fn gtk_application_new(application_id: *const c_char, flags: c_int) -> *mut c_void;',
+    '  fn gtk_application_window_new(application: *mut c_void) -> *mut c_void;',
+    '  fn gtk_window_set_child(window: *mut c_void, child: *mut c_void);',
+    '  fn gtk_window_present(window: *mut c_void);',
+    '  fn gtk_box_new(orientation: c_int, spacing: c_int) -> *mut c_void;',
+    '  fn gtk_box_append(box_: *mut c_void, child: *mut c_void);',
+    '  fn gtk_grid_new() -> *mut c_void;',
+    '  fn gtk_grid_attach(grid: *mut c_void, child: *mut c_void, column: c_int, row: c_int, width: c_int, height: c_int);',
+    '  fn gtk_scrolled_window_new() -> *mut c_void;',
+    '  fn gtk_scrolled_window_set_policy(window: *mut c_void, horizontal: c_int, vertical: c_int);',
+    '  fn gtk_scrolled_window_set_min_content_width(window: *mut c_void, width: c_int);',
+    '  fn gtk_scrolled_window_set_min_content_height(window: *mut c_void, height: c_int);',
+    '  fn gtk_scrolled_window_set_child(window: *mut c_void, child: *mut c_void);',
+    '  fn gtk_label_new(text: *const c_char) -> *mut c_void;',
+    '  fn gtk_button_new_with_label(label: *const c_char) -> *mut c_void;',
+    '  fn gtk_check_button_new_with_label(label: *const c_char) -> *mut c_void;',
+    '  fn gtk_check_button_set_active(button: *mut c_void, active: c_int);',
+    '  fn gtk_entry_new() -> *mut c_void;',
+    '  fn gtk_editable_set_text(editable: *mut c_void, text: *const c_char);',
+    '  fn gtk_entry_set_placeholder_text(entry: *mut c_void, text: *const c_char);',
+    '  fn gtk_editable_set_editable(editable: *mut c_void, editable: c_int);',
+    '  fn gtk_entry_set_visibility(entry: *mut c_void, visible: c_int);',
+    '  fn gtk_separator_new(orientation: c_int) -> *mut c_void;',
+    '  fn gtk_widget_set_margin_top(widget: *mut c_void, margin: c_int);',
+    '  fn gtk_widget_set_margin_bottom(widget: *mut c_void, margin: c_int);',
+    '  fn gtk_widget_set_margin_start(widget: *mut c_void, margin: c_int);',
+    '  fn gtk_widget_set_margin_end(widget: *mut c_void, margin: c_int);',
+    '  fn gtk_widget_set_halign(widget: *mut c_void, alignment: c_int);',
+    '  fn gtk_widget_set_valign(widget: *mut c_void, alignment: c_int);',
+    '  fn gtk_widget_set_visible(widget: *mut c_void, visible: c_int);',
+    '  fn g_signal_connect_data(instance: *mut c_void, signal: *const c_char, handler: *const c_void, data: *mut c_void, destroy_data: *const c_void, flags: c_int) -> c_ulong;',
+    '  fn g_application_run(application: *mut c_void, argc: c_int, argv: *mut *mut c_char) -> c_int;',
+    '  fn g_object_unref(object: *mut c_void);',
+    ...[...callbackBindings.entries()].map(([symbol, binding]) => `  #[link_name = "${symbol}"] fn ${binding}(button: *mut c_void, user_data: *mut c_void);`),
+    '}',
+  ];
   const source = [
-    '#include <gtk/gtk.h>',
-    ...[...callbackSymbols].sort().map((symbol) => `extern void ${symbol}(GtkButton *button, gpointer user_data);`),
+    ...declarations,
     '',
-    'static void activate(GtkApplication *app, gpointer user_data) {',
-    '  (void) user_data;',
-    '  GtkWidget *window = gtk_application_window_new(app);',
-    ...lines.map((line) => `  ${line}`),
-    '  gtk_window_present(GTK_WINDOW(window));',
+    'extern "C" fn activate(app: *mut c_void, _user_data: *mut c_void) {',
+    '  unsafe {',
+    '    let window = gtk_application_window_new(app);',
+    ...lines.map((line) => `    ${line}`),
+    '    gtk_window_present(window);',
+    '  }',
     '}',
     '',
-    'int main(int argc, char **argv) {',
-    '  GtkApplication *app = gtk_application_new("org.gef.generated", G_APPLICATION_DEFAULT_FLAGS);',
-    '  g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);',
-    '  int status = g_application_run(G_APPLICATION(app), argc, argv);',
-    '  g_object_unref(app);',
-    '  return status;',
+    'fn main() {',
+    '  let status = unsafe {',
+    `    let app = gtk_application_new(${rustCString('org.gef.generated')}, 0);`,
+    `    g_signal_connect_data(app, ${rustCString('activate')}, activate as *const () as *const c_void, std::ptr::null_mut(), std::ptr::null(), 0);`,
+    '    let status = g_application_run(app, 0, std::ptr::null_mut());',
+    '    g_object_unref(app);',
+    '    status',
+    '  };',
+    '  std::process::exit(status);',
     '}',
     '',
-  ].join(String.fromCharCode(10));
+  ].join('\n');
 
   return { success: diagnostics.length === 0, source: diagnostics.length ? '' : source, diagnostics };
 }

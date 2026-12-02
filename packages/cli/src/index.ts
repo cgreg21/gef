@@ -80,7 +80,7 @@ Commands:
   check      Parse, lower and validate a GTPL template.
   compile    Emit a JavaScript render-function module.
   compile-ts Compile a TypeScript project and report type diagnostics.
-  compile-native Compile a static GTK4 view to a native executable (experimental).
+  compile-native Compile a static GTK4 view to a Rust-backed native executable (experimental).
   styles     Compile SCSS and validate GNOME theme CSS compatibility.
   new        Create a Node-GTK application or GNOME Shell extension project.
   generate   Generate a component, directive, service or pipe.

@@ -21,7 +21,7 @@ The compiler reads the project's `tsconfig.json`, performs TypeScript semantic c
 
 ## Native compilation status
 
-`compileTypeScriptProject` emits JavaScript, not machine code. GEF also provides a renderer-neutral UI IR and an experimental static GTK4 C backend, exposed through `gef compile-native`. That backend compiles GTPL views; it does not translate TypeScript application logic or provide runtime bindings. Standard GEF applications use separate platform runtimes: GJS for GNOME Shell and Node-GTK for desktop GTK. GNOME Shell extensions must continue to emit JavaScript compatible with GJS; they cannot be replaced by standalone ELF binaries inside the shell process.
+`compileTypeScriptProject` emits JavaScript, not machine code. GEF also provides a renderer-neutral UI IR and an experimental static GTK4 Rust backend, exposed through `gef compile-native`. That backend compiles GTPL views; it does not translate TypeScript application logic or provide runtime bindings. Standard GEF applications use separate platform runtimes: GJS for GNOME Shell and Node-GTK for desktop GTK. GNOME Shell extensions must continue to emit JavaScript compatible with GJS; they cannot be replaced by standalone ELF binaries inside the shell process.
 
 ## CLI
 
@@ -97,23 +97,23 @@ const project = compileTypeScriptComponentsToUiIr({
 ```
 
 
-## GTK4 native C backend (experimental)
+## GTK4 native Rust backend (experimental)
 
-The compiler exports `emitGtkC(nodes)` from the package root. The backend supports static `GtkBox`, `GtkGrid` and `GtkScrolledWindow` containers with `GtkLabel`, `GtkButton`, `GtkEntry`, `GtkCheckButton` and `GtkSeparator` children; `GtkScrolledWindow` accepts one child widget. Grid children accept `row` and `column` (defaulting to row 0 and their child index), plus positive `rowSpan` and `columnSpan` (default 1). For `GtkButton` click events, pass `callbacks` to `emitGtkC` or `compileGtkNative`: it maps a zero-argument GTPL handler such as `this.save()` to a C symbol. The callback implementation must be supplied in `nativeSources` and must use the GTK signal signature `void callback(GtkButton *button, gpointer user_data)`. GEF emits the declaration and `g_signal_connect`; it does not translate TypeScript method bodies into C. Unsupported event shapes are rejected. It emits a GTK4 C application using `GtkApplication`; compile the generated source with a C compiler and GTK4 flags from `pkg-config --cflags --libs gtk4`.
+The compiler exports `emitGtkRust(nodes)` from the package root. The backend supports static `GtkBox`, `GtkGrid` and `GtkScrolledWindow` containers with `GtkLabel`, `GtkButton`, `GtkEntry`, `GtkCheckButton` and `GtkSeparator` children; `GtkScrolledWindow` accepts one child widget. Grid children accept `row` and `column` (defaulting to row 0 and their child index), plus positive `rowSpan` and `columnSpan` (default 1). For `GtkButton` click events, pass `callbacks` to `emitGtkRust` or `compileGtkNative`: it maps a zero-argument GTPL handler such as `this.save()` to a C symbol. The callback implementation must be supplied in `nativeSources` and must use the GTK signal signature `void callback(GtkButton *button, gpointer user_data)`. The generated Rust application binds directly to GTK's C ABI; GEF does not translate TypeScript method bodies into Rust. Unsupported event shapes are rejected.
 
 Runtime bindings, unsupported events, references, control-flow nodes, unsupported properties and unsupported widgets are rejected with diagnostics. Supported constant bindings and explicitly mapped native button callbacks are accepted. A failed result has an empty source string: unsupported IR is never silently omitted. The backend is available through `gef compile-native`, but is not yet a complete TypeScript-to-native compiler.
 
 
 ## GTK4 native compilation API
 
-`emitGtkC(nodes)` emits a static GTK4 C application for `GtkBox`, `GtkGrid`, `GtkLabel`, `GtkButton`, `GtkEntry`, `GtkCheckButton`, `GtkSeparator` and `GtkScrolledWindow`. The asynchronous `compileGtkNative(nodes, { outputFile })` API compiles that source into a native executable using `pkg-config --cflags --libs gtk4` and a C compiler (default: `cc`). The compiler and pkg-config executable can be overridden with `compiler` and `pkgConfig`.
+`emitGtkRust(nodes)` emits a static GTK4 Rust application for `GtkBox`, `GtkGrid`, `GtkLabel`, `GtkButton`, `GtkEntry`, `GtkCheckButton`, `GtkSeparator` and `GtkScrolledWindow`. The asynchronous `compileGtkNative(nodes, { outputFile })` API compiles it into a native executable using `rustc`, GTK4 linker flags from `pkg-config`, and (only when native callback sources are supplied) a C compiler to build those sources. The executables can be overridden with `rustc`, `cCompiler` and `pkgConfig`.
 
-The build host must have GTK4 development files, `pkg-config` and a C compiler installed. Commands are invoked without a shell. Temporary C source is removed after compilation; the resulting executable is written to the requested output path. Unsupported widgets, runtime bindings, unsupported events, references and control-flow nodes fail with diagnostics rather than being silently omitted. This backend currently targets GTK4/Linux; it is not yet a general TypeScript-to-native compiler.
+The build host must have GTK4 development files, `pkg-config` and Rust's `rustc` installed. Windows builds require the MSYS2 UCRT64 GTK4 toolchain and a Windows GNU Rust target; the Windows smoke test verifies PE output and C callback linkage but does not launch the application. A C compiler is additionally required only when linking caller-provided C callbacks. Commands are invoked without a shell. Temporary Rust and object files are removed after compilation; on Windows, `.exe` is appended to output paths when needed. Unsupported widgets, runtime bindings, unsupported events, references and control-flow nodes fail with diagnostics rather than being silently omitted. This remains an experimental GTK4 backend, not a general TypeScript-to-native compiler.
 
 
 ## Native GTK4 CLI
 
-On a Linux build host with GTK4 development files, `pkg-config` and a C compiler installed, compile a static GTK template directly to an executable:
+On Linux, or on Windows with MSYS2 UCRT64 GTK4 development files and a Windows GNU Rust target, compile a static GTK template directly to an executable:
 
 ```sh
 gef compile-native src/app.gtpl dist/my-app
@@ -124,14 +124,14 @@ The output argument is optional; when omitted, the executable is written beside 
 
 ### GTK native constant bindings
 
-The GTK4 C backend accepts property bindings made from supported compile-time constants: string, number and boolean literals, unary operators, binary operators and conditional expressions. For example, `[spacing]="2 + 6"` and `[label]="true ? 'Ready' : 'Waiting'"` are evaluated during generation. The result must satisfy the target property's validation. Runtime identifiers, member access, calls, null-valued results and unsupported expressions produce diagnostics; they are never silently replaced with defaults.
+The GTK4 Rust backend accepts property bindings made from supported compile-time constants: string, number and boolean literals, unary operators, binary operators and conditional expressions. For example, `[spacing]="2 + 6"` and `[label]="true ? 'Ready' : 'Waiting'"` are evaluated during generation. The result must satisfy the target property's validation. Runtime identifiers, member access, calls, null-valued results and unsupported expressions produce diagnostics; they are never silently replaced with defaults.
 
 
 ### GtkSeparator
 
-The static GTK4 backend supports `GtkSeparator` as a leaf widget. Its optional `orientation` property accepts `horizontal` (default) or `vertical`; unsupported values and child nodes are rejected. Common widget properties such as margins, alignment and visibility remain available.
+The static GTK4 Rust backend supports `GtkSeparator` as a leaf widget. Its optional `orientation` property accepts `horizontal` (default) or `vertical`; unsupported values and child nodes are rejected. Common widget properties such as margins, alignment and visibility remain available.
 
 
 ### GtkScrolledWindow
 
-The GTK4 C backend supports `GtkScrolledWindow` with exactly one child widget. The optional `hscrollbarPolicy` and `vscrollbarPolicy` properties accept `never`, `automatic` (default), `always` or `external`. `minContentWidth` and `minContentHeight` accept non-negative integers. Invalid values and multiple child widgets are rejected.
+The GTK4 Rust backend supports `GtkScrolledWindow` with exactly one child widget. The optional `hscrollbarPolicy` and `vscrollbarPolicy` properties accept `never`, `automatic` (default), `always` or `external`. `minContentWidth` and `minContentHeight` accept non-negative integers. Invalid values and multiple child widgets are rejected.

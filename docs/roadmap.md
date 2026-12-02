@@ -211,6 +211,8 @@ Le job GNOME utilise Fedora 45 avec systemd, Mutter devkit et GNOME Shell 51. Il
 - [x] Compiler le C statique produit depuis l'UI IR en exécutable ELF dans le job GTK4 (`libgtk-4-dev`, `pkg-config`, compilateur C) ; vérifier l'en-tête ELF sans lancer l'interface graphique.
 
 - [x] Introduire un premier backend expérimental GTK4 C depuis l'UI IR : génération d'une application statique pour `GtkBox`, `GtkLabel`, `GtkButton`, `GtkEntry` et `GtkCheckButton`, avec rejet explicite des bindings et constructions non prises en charge. La compilation ELF est validée en CI ; le runtime dynamique reste à réaliser.
+- [ ] Terminer la migration de l'émission et de la compilation native GTK4 vers Rust via l'ABI C de GTK, conserver les callbacks C explicites et valider le binaire ELF en CI.
+- [x] Vérifier localement sous Windows (MSYS2 UCRT64, GTK 4.22.4, rustc 1.95.0 GNU) la compilation d'une vue multi-widget en PE et le lien d'un callback C ; le binaire n'est pas lancé et la CI Windows du framework reste suspendue.
 - [x] Étendre le backend GTK4 C aux propriétés statiques communes (`marginTop/Bottom/Start/End`, `halign`, `valign`, `visible`) ; valider les valeurs et compiler le code généré avec GTK4.
 
 - [x] Add the GTK4 native compilation API: generate C from the shared UI IR, resolve GTK4 flags with pkg-config and invoke a native C compiler without a shell.

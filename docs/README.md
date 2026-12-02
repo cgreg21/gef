@@ -20,7 +20,7 @@ Use this index to find the guide for each part of the framework.
 
 - [GTPL language](gtpl-language.md) — template syntax, expressions, control flow and source locations.
 - [Semantic analysis](semantic-analysis.md) — component contracts, identifiers and template scopes.
-- [TypeScript and native compilation](typescript-compiler.md) — TypeScript frontend, shared UI IR and experimental GTK4 C backend.
+- [TypeScript and native compilation](typescript-compiler.md) — TypeScript frontend, shared UI IR and experimental GTK4 Rust backend.
 - [Components, directives and pipes](components.md) — declarations, inputs, outputs and runtime registration.
 
 ## Runtime and distribution

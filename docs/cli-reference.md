@@ -42,9 +42,12 @@ the runtime and native renderer when mounting generated output.
 
 ### `gef compile-native <view.gtpl> [output-file]`
 
-Compiles a static GTPL view to a GTK4 native executable on Linux. Requires
-GTK4 development files, `pkg-config` and a C compiler. Without an output path,
-the executable is written beside the template, without its `.gtpl` suffix.
+Compiles a static GTPL view to a GTK4 native executable. On Linux, requires
+GTK4 development files, `pkg-config` and `rustc`. On Windows, use the MSYS2
+UCRT64 GTK4 toolchain and a `rustc` Windows GNU target. A C compiler is needed
+only for supplied native callback sources. Without an output path, the
+executable is written beside the template, without its `.gtpl` suffix; Windows
+adds `.exe` when needed.
 
 Supported elements are `GtkBox`, `GtkGrid`, `GtkScrolledWindow`, `GtkLabel`,
 `GtkButton`, `GtkEntry`, `GtkCheckButton` and `GtkSeparator`. Property bindings
@@ -57,9 +60,9 @@ gef compile-native src/view.gtpl dist/my-app
 gef compile-native src/view.gtpl dist/my-app --native-source src/callbacks.c --callback save=gef_on_save
 ```
 
-Repeat `--native-source` to link C sources and `--callback method=symbol` to
+Repeat `--native-source` to compile and link C callback sources and `--callback method=symbol` to
 connect zero-argument `GtkButton` handlers such as `this.save()` to C callbacks.
-See the [native compiler guide](typescript-compiler.md#gtk4-native-c-backend-experimental)
+See the [native compiler guide](typescript-compiler.md#gtk4-native-rust-backend-experimental)
 for supported properties and the callback signature.
 
 ### `gef styles <input.scss> [output.css]`

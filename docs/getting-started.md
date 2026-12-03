@@ -6,11 +6,10 @@ output, and test on the GNOME Shell version you target.
 
 ## 1. Prerequisites
 
-For compiler and CLI work:
+For creating and compiling an extension:
 
 - Node.js 22 or newer
 - npm
-- Git (recommended)
 
 For running the extension and native integration tests:
 
@@ -29,21 +28,26 @@ npm run build
 
 ## 2. Create a starter extension
 
-The first public npm release is not yet available. From a GEF source checkout, build and run the CLI locally:
+A public alpha is available under the npm `next` dist-tag. However, the current
+published version (`0.1.0-alpha.2`) predates the component-based `src/app`
+scaffold described in this guide. These steps use the newer source checkout;
+the published package needs a new release before it provides this workflow.
 
 ```sh
 npm install
 npm run build
 npm run gef -- new hello-world
-cd hello-world
 ```
 
-After the alpha package is published, the equivalent command is:
+The generated project currently depends on the published framework package.
+Until a release containing the matching runtime is available, use the local
+checkout's package when building this in-development scaffold. Because this
+example creates `hello-world` inside the GEF checkout, replace that dependency
+with the local package before building:
 
 ```sh
-npx --yes --package gnome-extension-framework@next gef new hello-world
-cd hello-world
-npm install
+npm install --save ..
+npm run build
 ```
 
 The generator also writes `gef.json`, which records the project under `projects` and sets `projectType` to `extension`. It creates `metadata.json`, a `src/extension.ts` GJS adapter, a decorated `src/app/app.component.ts`, its GTPL template, minimal GJS declarations, TypeScript configuration, package scripts and an EGO packaging script. The adapter mounts the root component in `enable()` and disposes its view, component and injector in `disable()`.

@@ -3,16 +3,26 @@ import type { GtplRenderRuntime } from '../../../runtime/src/rendering/gtpl-runt
 import type { StActor } from '../../../runtime/src/renderers/gnome-shell/st-render-host.js';
 import { GefCheckbox } from '../components/checkbox/checkbox.component.js';
 import { GefSwitch } from '../components/switch/switch.component.js';
+import { GefAvatar } from '../components/avatar/avatar.component.js';
 import { GefButton } from '../components/button/button.component.js';
+import { GefHeading } from '../components/heading/heading.component.js';
 import { GefIcon } from '../components/icon/icon.component.js';
 import { GefInput } from '../components/input/input.component.js';
 import { GefLabel } from '../components/label/label.component.js';
 import { GefProgressBar } from '../components/progress-bar/progress-bar.component.js';
 import { GefSelect } from '../components/select/select.component.js';
+import { GefSeparator } from '../components/separator/separator.component.js';
 import { GefTextArea } from '../components/textarea/textarea.component.js';
 import { GefPasswordInput } from '../components/password-input/password-input.component.js';
 import { GefSearchInput } from '../components/search-input/search-input.component.js';
 import { GefSlider } from '../components/slider/slider.component.js';
+import { GefCard } from '../components/card/card.component.js';
+import { GefBadge } from '../components/badge/badge.component.js';
+import { GefAlert } from '../components/alert/alert.component.js';
+import { GefSpinner } from '../components/spinner/spinner.component.js';
+import { GefListItem } from '../components/list-item/list-item.component.js';
+import { GefTabs } from '../components/tabs/tabs.component.js';
+import { GefDialog } from '../components/dialog/dialog.component.js';
 
 function progressText(fraction: number): string {
   const value = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
@@ -22,6 +32,105 @@ function progressText(fraction: number): string {
 
 export function createStUiRegistry(): ComponentRegistry<StActor> {
   const registry = new ComponentRegistry<StActor>();
+  registry.registerType(GefCard,
+    (card: GefCard, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StBoxLayout',
+      {
+        class: 'gef-card',
+        vertical: true,
+        text: runtime.bind(() => [card.title, card.subtitle].filter(Boolean).join(' - ')),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefBadge,
+    (badge: GefBadge, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StLabel',
+      {
+        text: runtime.bind(() => badge.text),
+        class: runtime.bind(() => `gef-badge gef-badge-${badge.tone}`),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefAlert,
+    (alert: GefAlert, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StBoxLayout',
+      {
+        class: runtime.bind(() => `gef-alert gef-alert-${alert.tone}`),
+        vertical: true,
+        text: runtime.bind(() => [alert.title, alert.message].filter(Boolean).join(': ')),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefSpinner,
+    (spinner: GefSpinner, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StSpinner',
+      {
+        active: runtime.bind(() => spinner.active),
+        visible: runtime.bind(() => spinner.active),
+        'icon-size': runtime.bind(() => spinner.size),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefListItem,
+    (item: GefListItem, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StButton',
+      {
+        label: runtime.bind(() => [item.title, item.subtitle].filter(Boolean).join(' - ')),
+        checked: runtime.bind(() => item.selected),
+        checkedChange: (value: boolean) => {
+          item.selected = value;
+          item.selectedChange.emit(value);
+        },
+        clicked: () => item.clicked.emit(undefined),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefTabs,
+    (tabs: GefTabs, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StBoxLayout',
+      {
+        labels: runtime.bind(() => tabs.labels),
+        selectedIndex: runtime.bind(() => tabs.selectedIndex),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefDialog,
+    (dialog: GefDialog, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StModalDialog',
+      {
+        title: runtime.bind(() => dialog.title),
+        open: runtime.bind(() => dialog.open),
+        text: runtime.bind(() => dialog.message),
+        confirmed: () => {
+          dialog.open = false;
+          dialog.openChange.emit(false);
+          dialog.confirmed.emit(undefined);
+        },
+        cancelled: () => {
+          dialog.open = false;
+          dialog.openChange.emit(false);
+          dialog.cancelled.emit(undefined);
+        },
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefAvatar,
+    (avatar: GefAvatar, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StIcon',
+      {
+        'icon-name': runtime.bind(() => avatar.iconName),
+        'icon-size': runtime.bind(() => avatar.size),
+      },
+      undefined,
+    ),
+  );
   registry.registerType(GefButton,
     (button: GefButton, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StButton',
@@ -36,6 +145,16 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
     (label: GefLabel, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StLabel',
       { text: runtime.bind(() => label.text) },
+      undefined,
+    ),
+  );
+  registry.registerType(GefHeading,
+    (heading: GefHeading, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StLabel',
+      {
+        text: runtime.bind(() => heading.text),
+        class: runtime.bind(() => heading.level === 1 ? 'title' : heading.level <= 4 ? 'heading' : 'caption'),
+      },
       undefined,
     ),
   );
@@ -160,6 +279,13 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
           toggle.activeChange.emit(value);
         },
       },
+      undefined,
+    ),
+  );
+  registry.registerType(GefSeparator,
+    (_separator: GefSeparator, runtime: GtplRenderRuntime<StActor>) => runtime.element(
+      'StWidget',
+      { class: 'popup-separator-menu-item' },
       undefined,
     ),
   );

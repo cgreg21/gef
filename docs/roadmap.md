@@ -12,10 +12,13 @@ Les numéros P0 à P7 regroupent les chantiers ; ils ne constituent pas une séq
 2. Maintenir les contrôles du même paquet npm sur Linux GTK4 et GNOME Shell 51 pour chaque candidat ; appliquer les [critères de release](release-criteria.md) avant publication.
 3. Préciser les comportements attendus pour fermer la parité GTK/GJS et les options de layout restantes ; les cinq exemples d'applications prévus sont maintenant implémentés dans le Kitchen Sink.
 4. Faire progresser le backend C expérimental vers un modèle d'état typé et des bindings dynamiques avant d'envisager la traduction de logique TypeScript.
+5. Compléter la matrice des API système GEF puis les garder hors du périmètre exécutable des extensions GNOME Shell, qui restent chargées par GJS.
 
 Les exemples Tasks, Notes, Calculator, Text editor et Recipes sont implémentés localement. Validation locale du 1er décembre 2026 : 645 tests réussis dans 56 fichiers (`npm test -- --maxWorkers=1 --testTimeout=20000`), lint, vérification des types, build des onze templates et smoke test interactif Node-GTK des dix écrans, avec de vrais fichiers texte temporaires et des conflits sur disque. La confirmation native de fermeture est compilée et vérifiée par TypeScript ; son dialogue n'est pas piloté par le smoke test. Le job GTK de la [CI du commit `0ac8570`](https://github.com/cgreg21/gef/actions/runs/46654926242) a aussi exécuté les dix écrans et ouvert les deux distributions Linux extraites.
 
 Dernière passe P3 sur les listes `@for` : 649 tests réussis dans 57 fichiers, lint, vérification des types, build et smoke test Node-GTK. La [CI `46654926242`](https://github.com/cgreg21/gef/actions/runs/46654926242) a validé le [même scénario](../tests/native-repeat.js) sur les widgets GTK et sur de vrais acteurs St dans GNOME Shell 51 : ordre attendu et conservation de l’identité après chaque modification.
+
+Passe API système du 3 décembre 2026 : ajout local des helpers Cairo GTK/St, CPU/RAM Linux, batterie UPower, IDs PCI GPU, disque GIO, interfaces réseau Linux et lecteurs GIO/GObject. Ces API passent les tests TypeScript ciblés, le typecheck, le lint et le build sur l’hôte Windows; elles nécessitent une validation réelle Linux/GNOME pour les interactions GJS, procfs, sysfs, UPower et D-Bus.
 
 ## P0 — Stabilisation
 
@@ -93,6 +96,10 @@ Dernière passe P3 sur les listes `@for` : 649 tests réussis dans 57 fichiers, 
 - [x] Éviter les chargements CSS natifs répétés pour un style GTPL inchangé sur les widgets (GTK et GJS), et supprimer la double synchronisation initiale GTK (CI `45406958046`).
 - [x] Ajouter des régressions vérifiant qu'un binding de classe ou de style ne déclenche qu'une synchronisation initiale (GTK et GJS, CI `45401361924`).
 - [x] Éviter les doubles lectures initiales des bindings de classe et de style sur les widgets GJS (test de régression, CI `45405662173`).
+- [x] Fournir des callbacks de dessin Cairo pour `Gtk.DrawingArea` et `St.DrawingArea`, avec nettoyage du contexte St et tests GTK/St.
+- [x] Fournir des lecteurs GIO typés pour les fichiers UTF-8, les signaux GObject, les ordinateurs Linux CPU/RAM, UPower, DRM/GPU, les systèmes de fichiers et les compteurs réseau.
+- [x] Ajouter les informations disque GIO par chemin absolu : type de système de fichiers, taille totale/libre/utilisée et pourcentage utilisé; les attributs manquants ou les valeurs incohérentes produisent une erreur explicite.
+- [x] Ajouter les informations réseau Linux/GJS : état opérationnel, adresse matérielle et compteurs cumulés RX/TX, erreurs et paquets perdus. Documenter que les adresses IP, DNS, connectivité et débits instantanés ne sont pas calculés.
 
 ## P4 — Bibliothèque UI
 
@@ -111,6 +118,8 @@ Dernière passe P3 sur les listes `@for` : 649 tests réussis dans 57 fichiers, 
 - [x] Compléter `GefInput` avec `placeholder` et `disabled`, synchronisés vers `Gtk.Entry` et `St.Entry` avec tests des bindings réactifs sur les deux plateformes.
 - [x] Documenter les composants UI déjà exportés et rendus par les deux registres : PasswordInput, SearchInput, TextArea, Select et Slider. Décrire leurs entrées/sorties, limites et widgets natifs ; corriger le tableau de compatibilité de ProgressBar.
 - [x] Utiliser les composants UI GEF dans les démonstrations Actions, Forms et Preferences : boutons GEF dans Actions, champs et boutons GEF dans Forms, puis libellés, interrupteurs et cases à cocher GEF dans Preferences. Les propriétés booléennes utilisent les bindings GTPL typés (`[active]`, `[checked]`) ; les cases à cocher restent volontairement sans API de libellé et leurs textes sont composés avec `GefLabel`. Seul le champ numérique reste natif faute de composant dédié. Le smoke test Node-GTK monte les cinq écrans avec le registre complet.
+- [x] Ajouter `GefAvatar`, `GefHeading` et `GefSeparator` aux registres GTK/St, avec exports publics, documentation et tests de rendu ciblés.
+- [x] Ajouter `GefCard`, `GefBadge`, `GefAlert`, `GefSpinner`, `GefListItem`, `GefTabs` et `GefDialog` aux registres GTK/St, avec classes d'API, exports publics, métadonnées, documentation et tests de correspondance native.
 
 ## P5 — Démonstration et documentation
 
@@ -133,6 +142,7 @@ Dernière passe P3 sur les listes `@for` : 649 tests réussis dans 57 fichiers, 
 - [ ] Ajouter d'autres exemples ciblés selon les composants et besoins démontrés (par exemple gestionnaire de favoris, suivi de dépenses ou carnet d'adresses).
 - [x] Partager le catalogue des dix écrans entre le shell et son smoke test ; ajouter les routes `/tasks`, `/notes`, `/calculator`, `/editor` et `/recipes`, préserver leur état en navigation et afficher les sources GTPL et TypeScript par onglets. La fermeture protège les changements non enregistrés des notes et du texte.
 - [x] Compiler automatiquement tous les templates du dossier de démonstration ; exécuter les interactions des cinq applications dans le smoke test Node-GTK, ajouté au job GTK Linux actif. Les règles métier, les erreurs de stockage et la relecture de vrais fichiers possèdent leurs tests unitaires.
+- [x] Valider localement sous Windows le build Kitchen Sink (`npm run build:kitchen-sink`) et le smoke test Node-GTK (`npm run test:kitchen-sink`) : dix écrans et interactions passés. Générer l'archive standalone Windows avec le packager du dépôt, puis vérifier depuis l'archive que Node-GTK charge et monte les dix écrans ; le lancement interactif du paquet et le job CI Windows restent à valider.
 
 ## P6 — CLI et distribution
 
@@ -154,6 +164,7 @@ Dernière passe P3 sur les listes `@for` : 649 tests réussis dans 57 fichiers, 
   Validation stricte de `gef.json` et tests des cas invalides ajoutés ; fixture de packaging réaligné sur le schéma requis (CI `45434415606`, quatre jobs réussis).
 - [ ] Vérifier les packages npm et les distributions autonomes sur leurs plateformes natives.
   Validation locale du 1er décembre 2026 pour cette passe : 645 tests réussis, lint, types et `gef build` réussis. `npm run test:packed -- exports` exerce les quatre entrées publiques depuis une installation neuve ; `ego-check` accepte le dossier préparé de l'extension générée (25 fichiers, aucun avertissement).
+- [ ] Publier une nouvelle alpha qui aligne le package `next` sur le squelette extension actuel : le `0.1.0-alpha.2` public génère encore un `extension.ts` à la racine, contrairement au `gef.json` et au projet `src/app` générés par le dépôt. Ne promouvoir les instructions npm qu'après validation du même tarball par `test:packed` et le harness GNOME Shell 51.
 - [x] Ajouter un test consommateur hors du dépôt : contrôle de l'intégrité SHA-512 après installation, utilisation des quatre exports publics et génération des deux projets par la CLI installée. Les jobs natifs récupèrent la même archive que le job qualité.
 - [x] Corriger la résolution de l'exécutable CLI installé par lien symbolique et des scripts d'empaquetage du framework. GEF prépare les distributions Linux sans la commande `node-gtk bundle`, absente de Node-GTK 4.1.1 ; le tarball et l'AppImage embarquent Node et les modules installés et ciblent un hôte avec GTK4/libadwaita.
 - [x] Préparer l'extension dans un dossier temporaire sans modifier le build : embarquer le runtime et les modules partagés sans `.d.ts` ni source maps, réécrire les imports et appliquer `ego-check` au contenu du ZIP dans le job Fedora.
@@ -232,3 +243,15 @@ Le job GNOME utilise Fedora 45 avec systemd, Mutter devkit et GNOME Shell 51. Il
 
 - [x] Aligner la validation stricte de `gef compile-native` sur les huit widgets du backend via une liste commune exportée (`GTK_NATIVE_ELEMENTS`) ; ajouter des régressions CLI avec génération C réelle pour Grid, Separator et ScrolledWindow, et documenter la commande dans l'aide et les guides. Le smoke test GTK4 compile également la même vue via la CLI en ELF avec un callback C lié. Validation du commit à vérifier en CI.
 - [x] Corriger la génération C de ScrolledWindow : utiliser `gtk_scrolled_window_set_policy()` pour les deux axes au lieu de setters inexistants dans GTK4 ; couvrir les valeurs explicites et par défaut. Validation native du commit à vérifier en CI.
+
+### Objectif : compiler les applications GEF en Rust natif, sans moteur JavaScript
+
+Le backend GTK4 Rust actuel compile des vues GTPL statiques ; `compile-ts` émet du JavaScript. Aucun des deux ne compile une application GEF complète en Rust. La cible est la couverture des applications construites avec les APIs et runtimes de GEF, et non la compilation de projets TypeScript arbitraires. Le compilateur devra publier un profil de compatibilité clair pour le code applicatif et les APIs GEF, avec des diagnostics explicites pour toute construction hors profil. Les applications GTK ciblées devront produire un exécutable Rust autonome sans Node, moteur JavaScript ni bundle JavaScript ; les APIs GEF et système nécessaires devront être fournies nativement.
+
+- [ ] Inventorier les APIs, runtimes et exemples d’applications GEF par cible ; établir une matrice de compatibilité qui couvre le code TypeScript applicatif, GTPL, composants, événements, réactivité, navigation et APIs système. Préciser explicitement si les extensions GNOME Shell sont hors de la cible binaire Rust : Shell les charge comme modules GJS dans son propre processus et ne peut pas les remplacer directement par un exécutable autonome.
+- [ ] Construire le front-end de projet à partir de l’API officielle TypeScript : résoudre `tsconfig.json`, vérifier les types, construire le graphe des modules, reconnaître les contrats GEF et produire des diagnostics avec emplacements source, sans importer ni exécuter le programme compilé.
+- [ ] Implémenter en Rust le runtime natif des APIs GEF couvertes par le profil : valeurs et opérations TypeScript requises, modules, composants, bindings, état réactif, listes, événements et navigation. Ne pas embarquer ni appeler de moteur JavaScript ; tester le comportement observable des APIs prises en charge.
+- [ ] Émettre du Rust depuis l’AST TypeScript et les informations de type pour l’ensemble des constructions de langage utilisées par le profil GEF. Rejeter avec diagnostics les constructions et bibliothèques non prises en charge ; vérifier la sémantique par des tests, pas uniquement la forme du code généré.
+- [ ] Fournir des liaisons Rust natives pour les cibles GEF prises en charge, notamment GTK4 et les APIs système nécessaires aux applications. Vérifier que les liaisons et le packaging n’introduisent aucun runtime JavaScript.
+- [ ] Valider la couverture sur l’ensemble des applications, squelettes et exemples GEF correspondant au profil, et pas uniquement sur Kitchen Sink. Compiler Kitchen Sink en application de référence et vérifier ses dix écrans, interactions, stockage, accès aux fichiers et protections contre la perte de données depuis l’exécutable natif.
+- [ ] Ajouter des tests de bout en bout et un packaging natif pour chaque cible GEF prise en charge, initialement Linux et Windows si leurs toolchains sont disponibles ; vérifier le lancement et l’absence de Node, moteur JS et fichiers JavaScript exécutables dans les livrables.

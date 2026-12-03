@@ -91,6 +91,7 @@ export interface GtkNamespace {
   readonly Entry: GtkWidgetConstructor;
   readonly Image: GtkWidgetConstructor;
   readonly ScrolledWindow: GtkWidgetConstructor;
+  readonly DrawingArea?: GtkWidgetConstructor;
   readonly HeaderBar?: GtkWidgetConstructor;
   readonly Switch?: GtkWidgetConstructor;
   readonly CheckButton?: GtkWidgetConstructor;
@@ -327,6 +328,7 @@ export function createGtkRenderHost(
     GtkEntry: Gtk.Entry,
     GtkImage: Gtk.Image,
     GtkScrolledWindow: Gtk.ScrolledWindow,
+    ...(Gtk.DrawingArea ? { GtkDrawingArea: Gtk.DrawingArea } : {}),
     ...(Gtk.Switch ? { GtkSwitch: Gtk.Switch } : {}),
     ...(Gtk.CheckButton ? { GtkCheckButton: Gtk.CheckButton } : {}),
     ...(Gtk.DropDown ? { GtkDropDown: Gtk.DropDown } : {}),

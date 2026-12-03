@@ -35,6 +35,16 @@ Dans une extension GEF, importer les composants depuis l'entrée UI :
 ```ts
 import {
   GefButton,
+  GefAvatar,
+  GefCard,
+  GefBadge,
+  GefAlert,
+  GefSpinner,
+  GefListItem,
+  GefTabs,
+  GefDialog,
+  GefHeading,
+  GefSeparator,
   GefLabel,
   GefIcon,
   GefInput,
@@ -63,6 +73,10 @@ import { createStUiRegistry } from 'gnome-extension-framework/ui';
 const components = createStUiRegistry();
 // Fournir ce registre au runtime GTPL de l'extension.
 ```
+
+`GefSelect` requiert aussi que le host St reçoive le namespace `PopupMenu` de
+GNOME Shell dans `createStRenderHost(St, { popupMenu })`. Le squelette généré par
+`gef new` fournit cette dépendance automatiquement.
 
 Pour une application GTK4 / libadwaita :
 
@@ -124,6 +138,144 @@ Icône du thème courant.
 ```
 
 Rendu : `Gtk.Image` ou `St.Icon`. Utilisez de préférence les noms d'icônes symboliques disponibles dans le thème GNOME actif.
+
+### GefAvatar
+
+Icône d'avatar compacte, avec une icône de compte par défaut.
+
+| Propriété | Type | Défaut | Description |
+| --- | --- | --- | --- |
+| `iconName` | `string` | `'avatar-default-symbolic'` | Nom d'icône symbolique |
+| `size` | `number` | `32` | Taille en pixels, entier positif |
+
+```html
+<GefAvatar iconName="user-home-symbolic" size="48" />
+```
+
+Rendu : `Gtk.Image` avec `pixel-size` ou `St.Icon` avec `icon-size`.
+
+### GefHeading
+
+Titre avec niveau typographique.
+
+| Propriété | Type | Défaut | Description |
+| --- | --- | --- | --- |
+| `text` | `string` | `''` | Texte du titre |
+| `level` | `number` | `2` | Niveau entier de 1 à 6 |
+
+```html
+<GefHeading text="Préférences" level="1" />
+```
+
+Rendu : `Gtk.Label` avec les classes typographiques GTK ou `St.Label` avec les classes de titre GNOME Shell.
+
+### GefSeparator
+
+Séparateur horizontal natif.
+
+```html
+<GefSeparator />
+```
+
+Rendu : `Gtk.Separator` ou un `St.Widget` utilisant le style de séparateur du Shell.
+
+### GefCard
+
+Panneau structuré avec titre et sous-titre.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `title` | `string` | `''` |
+| `subtitle` | `string` | `''` |
+
+```html
+<GefCard title="Stockage" subtitle="3 disques montés" />
+```
+
+### GefBadge
+
+Etiquette courte avec une tonalité visuelle.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `text` | `string` | `''` |
+| `tone` | `'neutral' \| 'success' \| 'warning' \| 'error' \| 'info'` | `'neutral'` |
+
+```html
+<GefBadge text="Connecté" tone="success" />
+```
+
+### GefAlert
+
+Alerte avec titre et message.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `title` | `string` | `''` |
+| `message` | `string` | `''` |
+| `tone` | `'success' \| 'warning' \| 'error' \| 'info'` | `'info'` |
+
+```html
+<GefAlert title="Erreur" message="La sauvegarde a échoué" tone="error" />
+```
+
+### GefSpinner
+
+Indicateur d'activité.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `active` | `boolean` | `true` |
+| `size` | `number` | `32` |
+
+```html
+<GefSpinner active="true" size="24" />
+```
+
+### GefListItem
+
+Entrée de liste avec titre, sous-titre et état sélectionné.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `title` | `string` | `''` |
+| `subtitle` | `string` | `''` |
+| `iconName` | `string` | `''` |
+| `selected` | `boolean` | `false` |
+
+| Événement | Valeur émise |
+| --- | --- |
+| `clicked` | `void` |
+| `selectedChange` | `boolean` |
+
+### GefTabs
+
+Navigation par onglets identifiée par des libellés.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `labels` | `string[]` | `[]` |
+| `selectedIndex` | `number` | `0` |
+
+| Événement | Valeur émise |
+| --- | --- |
+| `selectedIndexChange` | `number` |
+
+### GefDialog
+
+Fenêtre modale avec titre, message et actions de confirmation/annulation.
+
+| Propriété | Type | Défaut |
+| --- | --- | --- |
+| `title` | `string` | `''` |
+| `message` | `string` | `''` |
+| `open` | `boolean` | `false` |
+
+| Événement | Valeur émise |
+| --- | --- |
+| `openChange` | `boolean` |
+| `confirmed` | `void` |
+| `cancelled` | `void` |
 
 ### GefInput
 
@@ -194,7 +346,9 @@ Indicateur de progression déterminé.
 <GefProgressBar fraction="0.65" />
 ```
 
-Rendu : `Gtk.ProgressBar` ou `St.ProgressBar`. La fraction représente 65 % dans cet exemple.
+Rendu : `Gtk.ProgressBar` ou un indicateur textuel via `St.Label` sous GNOME
+Shell 51, où `St.ProgressBar` n'est pas disponible. La fraction représente
+65 % dans cet exemple.
 
 ### GefPasswordInput
 
@@ -251,7 +405,10 @@ Sélection d'une valeur parmi une liste de chaînes.
 <GefSelect options="['Clair', 'Sombre']" value="Sombre" (selectedChange)="setTheme($event)" />
 ```
 
-Rendu : `Gtk.DropDown` ou `St.Select`. L'API actuelle manipule des chaînes ; les objets d'options avec libellé et identifiant ne sont pas encore pris en charge.
+Rendu : `Gtk.DropDown` ou un bouton St qui ouvre un `PopupMenu`. L'API actuelle
+manipule des chaînes ; les objets d'options avec libellé et identifiant ne sont
+pas encore pris en charge. Pour un host St créé manuellement, injecter le
+namespace `PopupMenu` de GNOME Shell dans `createStRenderHost`.
 
 ### GefSlider
 

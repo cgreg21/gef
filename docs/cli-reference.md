@@ -1,12 +1,14 @@
 # CLI reference
 
-The executable is named `gef`. It is included in the `gnome-extension-framework` npm package. The first public npm release is not yet available; from a source checkout, build with `npm run build` and run commands with `npm run gef -- <command>`.
+The executable is named `gef`. A public alpha is available from the
+`gnome-extension-framework` npm package under the `next` dist-tag. The current
+published version (`0.1.0-alpha.2`) predates the component-based project
+scaffold in this checkout. To use the current source, build the checkout and
+run commands with `npm run gef -- <command>`. Use the published CLI only when
+you intend to use that alpha's earlier scaffold.
 
-After the alpha is published, run it without a global installation:
-
-```sh
-npx --yes --package gnome-extension-framework@next gef --help
-```
+For example, the published CLI can be invoked with
+`npx --yes --package gnome-extension-framework@next gef --help`.
 The CLI requires Node.js 22 or newer. Commands that compile SCSS also require
 the project Sass dependency; packaging and environment checks use native
 GNOME tools.

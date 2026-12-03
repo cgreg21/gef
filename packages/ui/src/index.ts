@@ -1,5 +1,7 @@
 export * from './components/checkbox/checkbox.component.js';
+export * from './components/avatar/avatar.component.js';
 export * from './components/button/button.component.js';
+export * from './components/heading/heading.component.js';
 export * from './components/icon/icon.component.js';
 export * from './components/input/input.component.js';
 export * from './components/label/label.component.js';
@@ -13,7 +15,15 @@ export * from './layout/grid.js';
 export * from './layout/responsive.js';
 export * from './layout/flex.js';
 export * from './components/switch/switch.component.js';
+export * from './components/separator/separator.component.js';
 
 export * from './components/search-input/search-input.component.js';
 
 export * from './components/slider/slider.component.js';
+export * from './components/card/card.component.js';
+export * from './components/badge/badge.component.js';
+export * from './components/alert/alert.component.js';
+export * from './components/spinner/spinner.component.js';
+export * from './components/list-item/list-item.component.js';
+export * from './components/tabs/tabs.component.js';
+export * from './components/dialog/dialog.component.js';

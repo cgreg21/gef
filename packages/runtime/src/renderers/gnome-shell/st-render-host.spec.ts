@@ -165,10 +165,16 @@ function createSt(): StNamespace {
     ProgressBar: constructor(),
     CheckBox: constructor(),
     ComboBox: constructor(),
+    DrawingArea: constructor(),
   };
 }
 
 describe('createStRenderHost', () => {
+  it('maps the native Cairo drawing area constructor', () => {
+    const host = createStRenderHost(createSt());
+    expect(host.element('StDrawingArea', {}, undefined)).toBeInstanceOf(FakeActor);
+  });
+
   it('skips unchanged native writes and applies changed reactive property values', () => {
     const host = createStRenderHost(createSt());
     const revision = signal(0);

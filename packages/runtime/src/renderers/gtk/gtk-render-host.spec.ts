@@ -227,10 +227,16 @@ function createGtk(): GtkNamespace {
     PasswordEntry: FakePasswordEntry,
     SearchEntry: FakeWidget,
     Scale: FakeWidget,
+    DrawingArea: constructor(),
   };
 }
 
 describe('createGtkRenderHost', () => {
+  it('maps the native Cairo drawing area constructor', () => {
+    const host = createGtkRenderHost(createGtk());
+    expect(host.element('GtkDrawingArea', {}, undefined)).toBeInstanceOf(FakeWidget);
+  });
+
   it('skips unchanged native writes and applies changed reactive property values', () => {
     const host = createGtkRenderHost(createGtk());
     const revision = signal(0);

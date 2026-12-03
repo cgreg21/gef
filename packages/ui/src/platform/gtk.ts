@@ -3,19 +3,131 @@ import type { GtplRenderRuntime } from '../../../runtime/src/rendering/gtpl-runt
 import type { GtkActor } from '../../../runtime/src/renderers/gtk/gtk-render-host.js';
 import { GefCheckbox } from '../components/checkbox/checkbox.component.js';
 import { GefSwitch } from '../components/switch/switch.component.js';
+import { GefAvatar } from '../components/avatar/avatar.component.js';
 import { GefButton } from '../components/button/button.component.js';
+import { GefHeading } from '../components/heading/heading.component.js';
 import { GefIcon } from '../components/icon/icon.component.js';
 import { GefInput } from '../components/input/input.component.js';
 import { GefLabel } from '../components/label/label.component.js';
 import { GefProgressBar } from '../components/progress-bar/progress-bar.component.js';
 import { GefSelect } from '../components/select/select.component.js';
+import { GefSeparator } from '../components/separator/separator.component.js';
 import { GefTextArea } from '../components/textarea/textarea.component.js';
 import { GefPasswordInput } from '../components/password-input/password-input.component.js';
 import { GefSearchInput } from '../components/search-input/search-input.component.js';
 import { GefSlider } from '../components/slider/slider.component.js';
+import { GefCard } from '../components/card/card.component.js';
+import { GefBadge } from '../components/badge/badge.component.js';
+import { GefAlert } from '../components/alert/alert.component.js';
+import { GefSpinner } from '../components/spinner/spinner.component.js';
+import { GefListItem } from '../components/list-item/list-item.component.js';
+import { GefTabs } from '../components/tabs/tabs.component.js';
+import { GefDialog } from '../components/dialog/dialog.component.js';
 
 export function createGtkUiRegistry(): ComponentRegistry<GtkActor> {
   const registry = new ComponentRegistry<GtkActor>();
+  registry.registerType(GefCard,
+    (card: GefCard, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkFrame',
+      {
+        class: 'gef-card',
+        label: runtime.bind(() => [card.title, card.subtitle].filter(Boolean).join(' - ')),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefBadge,
+    (badge: GefBadge, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkLabel',
+      {
+        label: runtime.bind(() => badge.text),
+        class: runtime.bind(() => `gef-badge gef-badge-${badge.tone}`),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefAlert,
+    (alert: GefAlert, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkBox',
+      {
+        orientation: 'vertical',
+        spacing: 4,
+        class: runtime.bind(() => `gef-alert gef-alert-${alert.tone}`),
+        label: runtime.bind(() => [alert.title, alert.message].filter(Boolean).join(': ')),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefSpinner,
+    (spinner: GefSpinner, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkSpinner',
+      {
+        active: runtime.bind(() => spinner.active),
+        visible: runtime.bind(() => spinner.active),
+        'icon-size': runtime.bind(() => spinner.size),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefListItem,
+    (item: GefListItem, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkListBoxRow',
+      {
+        selected: runtime.bind(() => item.selected),
+        label: runtime.bind(() => [item.title, item.subtitle].filter(Boolean).join(' - ')),
+        selectedChange: (value: boolean) => {
+          item.selected = value;
+          item.selectedChange.emit(value);
+        },
+        activated: () => item.clicked.emit(undefined),
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefTabs,
+    (tabs: GefTabs, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkNotebook',
+      {
+        page: runtime.bind(() => tabs.selectedIndex),
+        labels: runtime.bind(() => tabs.labels),
+        pageChange: (value: number) => {
+          tabs.selectedIndex = value;
+          tabs.selectedIndexChange.emit(value);
+        },
+      },
+      undefined,
+    ),
+  );
+  registry.registerType(GefDialog,
+    (dialog: GefDialog, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkDialog',
+      {
+        title: runtime.bind(() => dialog.title),
+        visible: runtime.bind(() => dialog.open),
+        confirmed: () => {
+          dialog.open = false;
+          dialog.openChange.emit(false);
+          dialog.confirmed.emit(undefined);
+        },
+        cancelled: () => {
+          dialog.open = false;
+          dialog.openChange.emit(false);
+          dialog.cancelled.emit(undefined);
+        },
+      },
+      runtime.text(runtime.bind(() => dialog.message)),
+    ),
+  );
+  registry.registerType(GefAvatar,
+    (avatar: GefAvatar, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkImage',
+      {
+        'icon-name': runtime.bind(() => avatar.iconName),
+        'pixel-size': runtime.bind(() => avatar.size),
+      },
+      undefined,
+    ),
+  );
   registry.registerType(GefButton,
     (button: GefButton, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
       'GtkButton',
@@ -30,6 +142,16 @@ export function createGtkUiRegistry(): ComponentRegistry<GtkActor> {
     (label: GefLabel, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
       'GtkLabel',
       { label: runtime.bind(() => label.text) },
+      undefined,
+    ),
+  );
+  registry.registerType(GefHeading,
+    (heading: GefHeading, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkLabel',
+      {
+        label: runtime.bind(() => heading.text),
+        class: runtime.bind(() => ['title-1', 'title-2', 'title-3', 'title-4', 'heading', 'body'][heading.level - 1]!),
+      },
       undefined,
     ),
   );
@@ -158,6 +280,13 @@ export function createGtkUiRegistry(): ComponentRegistry<GtkActor> {
           toggle.activeChange.emit(value);
         },
       },
+      undefined,
+    ),
+  );
+  registry.registerType(GefSeparator,
+    (_separator: GefSeparator, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
+      'GtkSeparator',
+      { orientation: 'horizontal' },
       undefined,
     ),
   );

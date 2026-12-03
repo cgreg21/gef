@@ -50,6 +50,141 @@ Les préférences s'exécutent dans un processus distinct de l'extension. Gardez
 
 L'application générée démarre avec node --import node-gtk/register. Elle n'est pas une extension GNOME Shell et ne peut pas importer les API privées du Shell.
 
+## Dessin Cairo, informations système et APIs GNOME
+
+### Dessin Cairo
+
+Le runtime exporte `connectGtkCairoDraw` et `connectStCairoDraw`. Créez vous-même le widget natif (`Gtk.DrawingArea` ou `St.DrawingArea`), puis reliez son callback à un `ResourceScope` :
+
+```ts
+import St from 'gi://St';
+import {
+  ResourceScope,
+  connectStCairoDraw,
+  type StCairoContext,
+  type StCairoDrawingArea,
+} from 'gnome-extension-framework/runtime';
+
+const scope = new ResourceScope();
+const area = new St.DrawingArea() as StCairoDrawingArea<StCairoContext>;
+const drawing = connectStCairoDraw(area, (cr, width, height) => {
+  cr.setSourceRGB(0.2, 0.5, 0.9);
+  cr.arc(width / 2, height / 2, Math.min(width, height) / 3, 0, Math.PI * 2);
+  cr.fill();
+}, scope);
+
+drawing.queueDraw();
+```
+
+Le handle libère le callback ou le signal à `dispose()` ou à la fermeture du scope. Le contexte St est disposé par GEF à la fin du callback; le contexte GTK reste géré par GTK. Gardez les callbacks de dessin synchrones et limitez-les au dessin, sans modifier des widgets. `CairoContext` décrit les opérations courantes; les callbacks restent génériques pour permettre d'utiliser des types Cairo plus complets.
+
+Pour GTK4, utilisez le même callback avec `Gtk.DrawingArea` et `GtkCairoDrawingArea<CairoContext>` :
+
+```ts
+import Gtk from 'gi://Gtk';
+import {
+  connectGtkCairoDraw,
+  type CairoContext,
+  type GtkCairoDrawingArea,
+} from 'gnome-extension-framework/runtime';
+
+const area = new Gtk.DrawingArea() as GtkCairoDrawingArea<CairoContext>;
+const drawing = connectGtkCairoDraw(area, (cr, width, height) => {
+  cr.setSourceRGB(0.2, 0.5, 0.9);
+  cr.rectangle(0, 0, width, height);
+  cr.fill();
+});
+drawing.queueDraw();
+```
+
+### Informations système Linux
+
+Ces helpers sont propres à Linux/GJS, pas à Windows, macOS ou Node-GTK. GEF ne lance pas de commandes shell pour collecter des métriques :
+
+```ts
+import Gio from 'gi://Gio';
+import {
+  createGioTextFileReader,
+  createLinuxSystemInfoReader,
+  createUPowerDisplayDeviceProxy,
+  readLinuxGpuPciId,
+  readUPowerBatteryInfo,
+} from 'gnome-extension-framework/runtime';
+
+const readTextFile = createGioTextFileReader(Gio);
+const systemInfo = createLinuxSystemInfoReader(readTextFile);
+const firstSample = await systemInfo.read(); // CPU: usagePercent vaut null au premier échantillon
+const nextSample = await systemInfo.read();  // CPU, mémoire et swap
+const gpu0 = await readLinuxGpuPciId(readTextFile, 0); // IDs PCI, pas le nom commercial
+const upower = await createUPowerDisplayDeviceProxy(Gio);
+const battery = readUPowerBatteryInfo(upower); // null si aucune batterie n'est présente
+```
+
+Les compteurs CPU/RAM viennent de `/proc`; la charge CPU est calculée entre deux lectures. Le GPU est identifié par ses IDs PCI sous `/sys/class/drm/cardN/device`, à partir d'un index de carte explicite. La batterie utilise les propriétés mises en cache par UPower sur le bus système; `connectGObjectSignal(upower, 'g-properties-changed', ...)` permet de réagir aux changements. Les accès manquants ou malformés lèvent une erreur, et l'absence de batterie est représentée explicitement par `null`.
+
+Pour obtenir la capacité du système de fichiers contenant un chemin :
+
+```ts
+import Gio from 'gi://Gio';
+import { readGioDiskInfo } from 'gnome-extension-framework/runtime';
+
+const disk = await readGioDiskInfo(Gio, '/home');
+log(JSON.stringify(disk)); // type, taille totale, espace libre/utilisé et pourcentage utilisé
+```
+
+Cette API asynchrone GIO décrit un seul système de fichiers choisi par le chemin fourni; elle n'énumère pas les disques ou les points de montage. Le type peut être `null` si le backend ne le fournit pas. Les erreurs GIO, attributs de capacité manquants ou valeurs incohérentes sont signalés par rejet de la promesse.
+
+Pour lire les interfaces réseau et leurs compteurs cumulés :
+
+```ts
+import Gio from 'gi://Gio';
+import {
+  createGioTextFileReader,
+  createLinuxNetworkInfoReader,
+} from 'gnome-extension-framework/runtime';
+
+const readTextFile = createGioTextFileReader(Gio);
+const network = await createLinuxNetworkInfoReader(readTextFile).read();
+for (const nic of network.interfaces) {
+  log(`${nic.name} (${nic.state}): RX ${nic.receivedBytes} B, TX ${nic.transmittedBytes} B`);
+}
+```
+
+Le helper Linux/GJS lit `/proc/net/dev` et `/sys/class/net`; il fournit l'état opérationnel, l'adresse matérielle et les octets/paquets reçus et transmis, avec erreurs et pertes. Les compteurs sont cumulatifs depuis le démarrage ou la réinitialisation de l'interface, pas des débits instantanés. Cette API ne fournit pas les adresses IP, DNS ou la connectivité Internet.
+
+Pour surveiller CPU/RAM sans faire se chevaucher les lectures, le helper GJS prend en charge les mises à jour périodiques et le nettoyage :
+
+```ts
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import {
+  ResourceScope,
+  createGjsScheduler,
+  createGioTextFileReader,
+  createLinuxSystemInfoReader,
+  watchLinuxSystemInfo,
+} from 'gnome-extension-framework/runtime';
+
+const scope = new ResourceScope();
+const readTextFile = createGioTextFileReader(Gio);
+const reader = createLinuxSystemInfoReader(readTextFile);
+watchLinuxSystemInfo(reader, createGjsScheduler(GLib), {
+  intervalMilliseconds: 1000,
+  onInfo: info => log(JSON.stringify(info)),
+  onError: error => logError(error, 'GEF system information polling failed'),
+}, scope);
+```
+
+Le polling commence immédiatement et s'arrête avec `scope.dispose()`. `onError` reçoit les erreurs de lecture (et les exceptions de `onInfo`); il est appelé pour chaque échec d'échantillonnage, puis le polling continue.
+
+### Autres bibliothèques GNOME
+
+Les extensions s'exécutent dans GJS et peuvent importer les modules de leur environnement (`gi://Gio`, `gi://GLib`, `gi://Clutter`, `gi://St`, `gi://Meta`, `gi://Shell`) ainsi que les modules Shell `resource:///...`. Le scaffold ajoute des déclarations TypeScript permissives pour ces imports; elles ne constituent pas une vérification des signatures GI. Les fonctions GEF exportées fournissent des contrats typés pour ses helpers courants (ordonnanceur GLib, signaux GObject/D-Bus, transitions Clutter, dessin et lecture système). Vérifiez la documentation de la version cible avant d'utiliser une API interne de Meta ou Shell.
+
+### 3D et Vulkan
+
+Une extension GNOME Shell ne possède pas son propre contexte GPU : le rendu est piloté par Mutter/Clutter. GEF n'expose donc pas Vulkan dans le processus Shell. Les acteurs Clutter restent l'API 3D/animation native disponible pour une extension. Un moteur Vulkan pourrait être étudié séparément pour une application desktop, avec son propre processus et son intégration de surface; ce n'est pas inclus ici.
+
 ## Commandes de validation
 
 Depuis un projet généré :

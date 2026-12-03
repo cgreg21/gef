@@ -96,6 +96,35 @@ export interface GioDBusConnection {
   signal_unsubscribe(subscriptionId: number): void;
 }
 
+export interface GioFile {
+  load_contents_async(
+    cancellable: null,
+    callback: (source: GioFile, result: unknown) => void,
+  ): void;
+  load_contents_finish(result: unknown): readonly [Uint8Array, string | null];
+}
+
+export interface GioFileNamespace {
+  readonly File: {
+    new_for_path(path: string): GioFile;
+  };
+}
+
+/** Creates an asynchronous UTF-8 reader for GIO files, including procfs/sysfs paths. */
+export function createGioTextFileReader(Gio: GioFileNamespace): (path: string) => Promise<string> {
+  return (path) => new Promise((resolve, reject) => {
+    const file = Gio.File.new_for_path(path);
+    file.load_contents_async(null, (source, result) => {
+      try {
+        const [contents] = source.load_contents_finish(result);
+        resolve(new TextDecoder('utf-8', { fatal: true }).decode(contents));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+}
+
 export interface DBusSignalOptions {
   readonly sender?: string | null;
   readonly interfaceName: string;

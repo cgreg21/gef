@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ResourceScope } from '../resources/resource-scope.js';
-import { animateClutterActor, connectGObjectSignal, createGjsScheduler, subscribeDBusSignal } from './gjs.js';
+import { animateClutterActor, connectGObjectSignal, createGioTextFileReader, createGjsScheduler, subscribeDBusSignal, type GioFile } from './gjs.js';
 
 function createGLib() {
   let nextId = 1;
@@ -28,6 +28,25 @@ function createGLib() {
 }
 
 describe('GJS platform helpers', () => {
+  it('reads GIO file contents asynchronously as UTF-8 and surfaces decoding errors', async () => {
+    const file = {
+      load_contents_async: vi.fn((_cancellable, callback) => callback(file, {})),
+      load_contents_finish: vi.fn((_result: unknown) =>
+        [new TextEncoder().encode('ram\n'), null] as const),
+    };
+    const readTextFile = createGioTextFileReader({ File: { new_for_path: vi.fn(() => file) } });
+
+    await expect(readTextFile('/proc/meminfo')).resolves.toBe('ram\n');
+    expect(file.load_contents_async).toHaveBeenCalledWith(null, expect.any(Function));
+
+    const invalidFile: GioFile = {
+      load_contents_async: (_cancellable, callback) => callback(invalidFile, {}),
+      load_contents_finish: () => [new Uint8Array([0xff]), null] as const,
+    };
+    await expect(createGioTextFileReader({ File: { new_for_path: () => invalidFile } })('/bad-utf8'))
+      .rejects.toThrow();
+  });
+
   it('runs a timeout once and does not remove an already completed source', () => {
     const { glib, callbacks, removed } = createGLib();
     const callback = vi.fn();

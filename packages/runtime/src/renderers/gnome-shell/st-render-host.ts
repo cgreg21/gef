@@ -32,6 +32,7 @@ export interface StNamespace {
   readonly Button: StWidgetConstructor;
   readonly Bin: StWidgetConstructor;
   readonly Widget: StWidgetConstructor;
+  readonly DrawingArea?: StWidgetConstructor;
   readonly Entry?: StWidgetConstructor;
   readonly PasswordEntry?: StWidgetConstructor;
   readonly ScrollView?: StWidgetConstructor;
@@ -183,6 +184,7 @@ export function createStRenderHost(
     StButton: St.Button,
     StBin: St.Bin,
     StWidget: St.Widget,
+    ...(St.DrawingArea ? { StDrawingArea: St.DrawingArea } : {}),
     ...(St.Entry ? { StEntry: St.Entry } : {}),
     ...(St.PasswordEntry ? { StPasswordEntry: St.PasswordEntry } : {}),
     ...(St.ScrollView ? { StScrollView: St.ScrollView } : {}),

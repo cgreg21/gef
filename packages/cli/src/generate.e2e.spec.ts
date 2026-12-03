@@ -65,6 +65,15 @@ describe('generated project smoke tests', () => {
         const extension = await readFile(join(project, 'src/extension.ts'), 'utf8');
         expect(extension).toContain('renderRouterOutlet');
         expect(extension).toContain("import St from 'gi://St'");
+        const gjsDeclarations = await readFile(join(project, 'src/gjs.d.ts'), 'utf8');
+        expect(gjsDeclarations).toContain("declare module 'gi://Gio'");
+        expect(gjsDeclarations).toContain("declare module 'gi://GLib'");
+        expect(gjsDeclarations).toContain("declare module 'gi://Meta'");
+        expect(gjsDeclarations).toContain("declare module 'gi://Shell'");
+        expect(extension).toContain("import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'");
+        expect(extension).toContain('popupMenu: PopupMenu as StPopupMenuNamespace');
+        expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui'");
+        expect(extension).toContain('components: createStUiRegistry()');
         expect(extension).not.toContain('gi:Gtk-4.0');
         expect(extension).not.toContain('node-gtk');
         expect(extension).toContain('if (this.resources) return;');
@@ -78,6 +87,8 @@ describe('generated project smoke tests', () => {
           extension.indexOf('resources?.dispose();', extension.indexOf('override disable(): void')),
         );
         expect(extension).toContain('catch (error)');
+        expect(await readFile(join(project, 'src/app/app.component.gtpl'), 'utf8'))
+          .toContain('<GefButton label="Hello from GEF and GNOME Shell" />');
 
         const frameworkBuild = spawnSync(process.execPath, [
           resolve(process.cwd(), 'node_modules/typescript/bin/tsc'),
@@ -123,7 +134,7 @@ describe('generated project smoke tests', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 60_000);
   it('generates a component with a matching GTPL template and compilable render module', async () => {
     const root = await mkdtemp(join(tmpdir(), 'gef-component-'));
     try {

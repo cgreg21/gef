@@ -3,6 +3,14 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## 0.1.0-alpha.3 - 2026-12-16
+
+- `gef new` extension projects use the component-based `src/app` scaffold and register the GEF UI components (`createStUiRegistry`).
+- New UI components: GefAlert, GefAvatar, GefBadge, GefCard, GefDialog, GefHeading, GefListItem, GefSeparator, GefSpinner and GefTabs.
+- Linux system information readers (CPU, memory, network, disk, battery, GPU PCI IDs) and Cairo drawing helpers.
+- Fix: `createGioTextFileReader` read the GJS `load_contents_finish` result as `[contents]` instead of `[ok, contents, etag]`, so every read failed in GJS.
+- Fix: GefCard, GefSpinner, GefTabs and GefDialog referenced native widgets that the GTK and St render hosts did not map. GefTabs is now a row of buttons and GefDialog an inline panel on both platforms; the GTK host maps `GtkFrame` and `GtkSpinner`.
+
 ## 0.1.0-alpha.1 - Published 2026-11-23
 
 First alpha candidate for GNOME Shell 51 extension development.

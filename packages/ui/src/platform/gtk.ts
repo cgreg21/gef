@@ -62,9 +62,10 @@ export function createGtkUiRegistry(): ComponentRegistry<GtkActor> {
     (spinner: GefSpinner, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
       'GtkSpinner',
       {
-        active: runtime.bind(() => spinner.active),
+        spinning: runtime.bind(() => spinner.active),
         visible: runtime.bind(() => spinner.active),
-        'icon-size': runtime.bind(() => spinner.size),
+        'width-request': runtime.bind(() => spinner.size),
+        'height-request': runtime.bind(() => spinner.size),
       },
       undefined,
     ),
@@ -84,39 +85,55 @@ export function createGtkUiRegistry(): ComponentRegistry<GtkActor> {
       undefined,
     ),
   );
+  // GTK has no single widget for a label-only tab strip, so GefTabs is a linked
+  // row of buttons and GefDialog an inline panel; both use widgets the host maps.
   registry.registerType(GefTabs,
     (tabs: GefTabs, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
-      'GtkNotebook',
-      {
-        page: runtime.bind(() => tabs.selectedIndex),
-        labels: runtime.bind(() => tabs.labels),
-        pageChange: (value: number) => {
-          tabs.selectedIndex = value;
-          tabs.selectedIndexChange.emit(value);
-        },
-      },
-      undefined,
+      'GtkBox',
+      { class: 'linked gef-tabs' },
+      runtime.for(
+        runtime.bind(() => tabs.labels),
+        (label: string, index: number) => runtime.element(
+          'GtkButton',
+          {
+            class: runtime.bind(() => tabs.selectedIndex === index ? 'gef-tab suggested-action' : 'gef-tab'),
+            clicked: () => {
+              if (tabs.selectedIndex === index) return;
+              tabs.selectedIndex = index;
+              tabs.selectedIndexChange.emit(index);
+            },
+          },
+          runtime.text(label),
+        ),
+        (label: string, index: number) => `${index}:${label}`,
+        () => runtime.fragment([]),
+      ),
     ),
   );
   registry.registerType(GefDialog,
-    (dialog: GefDialog, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(
-      'GtkDialog',
-      {
-        title: runtime.bind(() => dialog.title),
-        visible: runtime.bind(() => dialog.open),
-        confirmed: () => {
-          dialog.open = false;
-          dialog.openChange.emit(false);
-          dialog.confirmed.emit(undefined);
-        },
-        cancelled: () => {
-          dialog.open = false;
-          dialog.openChange.emit(false);
-          dialog.cancelled.emit(undefined);
-        },
-      },
-      runtime.text(runtime.bind(() => dialog.message)),
-    ),
+    (dialog: GefDialog, runtime: GtplRenderRuntime<GtkActor>) => {
+      const close = (result: 'confirmed' | 'cancelled') => {
+        dialog.open = false;
+        dialog.openChange.emit(false);
+        dialog[result].emit(undefined);
+      };
+      return runtime.element(
+        'GtkBox',
+        { class: 'gef-dialog', orientation: 'vertical', spacing: 12, visible: runtime.bind(() => dialog.open) },
+        runtime.fragment([
+          runtime.element('GtkLabel', { class: 'heading', label: runtime.bind(() => dialog.title) }, undefined),
+          runtime.element('GtkLabel', { wrap: true, label: runtime.bind(() => dialog.message) }, undefined),
+          runtime.element(
+            'GtkBox',
+            { spacing: 6 },
+            runtime.fragment([
+              runtime.element('GtkButton', { clicked: () => close('cancelled') }, runtime.text('Cancel')),
+              runtime.element('GtkButton', { class: 'suggested-action', clicked: () => close('confirmed') }, runtime.text('OK')),
+            ]),
+          ),
+        ]),
+      );
+    },
   );
   registry.registerType(GefAvatar,
     (avatar: GefAvatar, runtime: GtplRenderRuntime<GtkActor>) => runtime.element(

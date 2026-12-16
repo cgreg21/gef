@@ -90,36 +90,57 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
       undefined,
     ),
   );
+  // St has no tab or dialog widget: GefTabs is a row of toggle buttons and
+  // GefDialog an inline panel, both built from widgets the St host maps.
   registry.registerType(GefTabs,
     (tabs: GefTabs, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StBoxLayout',
-      {
-        labels: runtime.bind(() => tabs.labels),
-        selectedIndex: runtime.bind(() => tabs.selectedIndex),
-      },
-      undefined,
+      { class: 'gef-tabs' },
+      runtime.for(
+        runtime.bind(() => tabs.labels),
+        (label: string, index: number) => runtime.element(
+          'StButton',
+          {
+            class: 'button gef-tab',
+            label,
+            checked: runtime.bind(() => tabs.selectedIndex === index),
+            clicked: () => {
+              if (tabs.selectedIndex === index) return;
+              tabs.selectedIndex = index;
+              tabs.selectedIndexChange.emit(index);
+            },
+          },
+          undefined,
+        ),
+        (label: string, index: number) => `${index}:${label}`,
+        () => runtime.fragment([]),
+      ),
     ),
   );
   registry.registerType(GefDialog,
-    (dialog: GefDialog, runtime: GtplRenderRuntime<StActor>) => runtime.element(
-      'StModalDialog',
-      {
-        title: runtime.bind(() => dialog.title),
-        open: runtime.bind(() => dialog.open),
-        text: runtime.bind(() => dialog.message),
-        confirmed: () => {
-          dialog.open = false;
-          dialog.openChange.emit(false);
-          dialog.confirmed.emit(undefined);
-        },
-        cancelled: () => {
-          dialog.open = false;
-          dialog.openChange.emit(false);
-          dialog.cancelled.emit(undefined);
-        },
-      },
-      undefined,
-    ),
+    (dialog: GefDialog, runtime: GtplRenderRuntime<StActor>) => {
+      const close = (result: 'confirmed' | 'cancelled') => {
+        dialog.open = false;
+        dialog.openChange.emit(false);
+        dialog[result].emit(undefined);
+      };
+      return runtime.element(
+        'StBoxLayout',
+        { class: 'gef-dialog', vertical: true, visible: runtime.bind(() => dialog.open) },
+        runtime.fragment([
+          runtime.element('StLabel', { class: 'gef-dialog-title', text: runtime.bind(() => dialog.title) }, undefined),
+          runtime.element('StLabel', { class: 'gef-dialog-message', text: runtime.bind(() => dialog.message) }, undefined),
+          runtime.element(
+            'StBoxLayout',
+            { class: 'gef-dialog-actions' },
+            runtime.fragment([
+              runtime.element('StButton', { class: 'button', label: 'Cancel', clicked: () => close('cancelled') }, undefined),
+              runtime.element('StButton', { class: 'button default', label: 'OK', clicked: () => close('confirmed') }, undefined),
+            ]),
+          ),
+        ]),
+      );
+    },
   );
   registry.registerType(GefAvatar,
     (avatar: GefAvatar, runtime: GtplRenderRuntime<StActor>) => runtime.element(

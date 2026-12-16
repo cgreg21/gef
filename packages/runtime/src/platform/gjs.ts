@@ -101,7 +101,8 @@ export interface GioFile {
     cancellable: null,
     callback: (source: GioFile, result: unknown) => void,
   ): void;
-  load_contents_finish(result: unknown): readonly [Uint8Array, string | null];
+  /** GJS returns the gboolean result first, followed by the out parameters. */
+  load_contents_finish(result: unknown): readonly [boolean, Uint8Array, string | null];
 }
 
 export interface GioFileNamespace {
@@ -116,7 +117,7 @@ export function createGioTextFileReader(Gio: GioFileNamespace): (path: string) =
     const file = Gio.File.new_for_path(path);
     file.load_contents_async(null, (source, result) => {
       try {
-        const [contents] = source.load_contents_finish(result);
+        const [, contents] = source.load_contents_finish(result);
         resolve(new TextDecoder('utf-8', { fatal: true }).decode(contents));
       } catch (error) {
         reject(error);

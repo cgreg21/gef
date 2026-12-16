@@ -263,7 +263,7 @@ Navigation par onglets identifiée par des libellés.
 
 ### GefDialog
 
-Fenêtre modale avec titre, message et actions de confirmation/annulation.
+Panneau de dialogue intégré à la vue (non modal), affiché quand `open` vaut `true`, avec un titre, un message et les boutons « Cancel » et « OK ».
 
 | Propriété | Type | Défaut |
 | --- | --- | --- |

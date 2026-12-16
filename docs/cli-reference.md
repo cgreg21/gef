@@ -1,11 +1,10 @@
 # CLI reference
 
 The executable is named `gef`. A public alpha is available from the
-`gnome-extension-framework` npm package under the `next` dist-tag. The current
-published version (`0.1.0-alpha.2`) predates the component-based project
-scaffold in this checkout. To use the current source, build the checkout and
-run commands with `npm run gef -- <command>`. Use the published CLI only when
-you intend to use that alpha's earlier scaffold.
+`gnome-extension-framework` npm package under the `next` dist-tag. Since
+`0.1.0-alpha.3`, the published CLI generates the component-based project
+scaffold described here. To use unreleased changes, build the checkout and run
+commands with `npm run gef -- <command>`.
 
 For example, the published CLI can be invoked with
 `npx --yes --package gnome-extension-framework@next gef --help`.

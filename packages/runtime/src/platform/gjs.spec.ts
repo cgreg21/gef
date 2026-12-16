@@ -32,7 +32,7 @@ describe('GJS platform helpers', () => {
     const file = {
       load_contents_async: vi.fn((_cancellable, callback) => callback(file, {})),
       load_contents_finish: vi.fn((_result: unknown) =>
-        [new TextEncoder().encode('ram\n'), null] as const),
+        [true, new TextEncoder().encode('ram\n'), null] as const),
     };
     const readTextFile = createGioTextFileReader({ File: { new_for_path: vi.fn(() => file) } });
 
@@ -41,7 +41,7 @@ describe('GJS platform helpers', () => {
 
     const invalidFile: GioFile = {
       load_contents_async: (_cancellable, callback) => callback(invalidFile, {}),
-      load_contents_finish: () => [new Uint8Array([0xff]), null] as const,
+      load_contents_finish: () => [true, new Uint8Array([0xff]), null] as const,
     };
     await expect(createGioTextFileReader({ File: { new_for_path: () => invalidFile } })('/bad-utf8'))
       .rejects.toThrow();

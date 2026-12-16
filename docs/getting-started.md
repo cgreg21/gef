@@ -28,10 +28,10 @@ npm run build
 
 ## 2. Create a starter extension
 
-A public alpha is available under the npm `next` dist-tag. However, the current
-published version (`0.1.0-alpha.2`) predates the component-based `src/app`
-scaffold described in this guide. These steps use the newer source checkout;
-the published package needs a new release before it provides this workflow.
+A public alpha is available under the npm `next` dist-tag. Since
+`0.1.0-alpha.3`, the published package generates the component-based `src/app`
+scaffold described in this guide. These steps use the source checkout, which
+produces the same scaffold.
 
 ```sh
 npm install
@@ -52,7 +52,7 @@ npm run build
 
 The generator also writes `gef.json`, which records the project under `projects` and sets `projectType` to `extension`. It creates `metadata.json`, a `src/extension.ts` GJS adapter, a decorated `src/app/app.component.ts`, its GTPL template, minimal GJS declarations, TypeScript configuration, package scripts and an EGO packaging script. The adapter mounts the root component in `enable()` and disposes its view, component and injector in `disable()`.
 
-The generated project declares the framework dependency as `^0.1.0-alpha.2`. The generated UUID is a placeholder (`hello-world@example.com`). Replace it with a stable UUID you control before packaging. Update the extension name, description and supported Shell versions in `metadata.json` as appropriate. Do not claim compatibility with a Shell version you have not tested.
+The generated project declares the framework dependency as `^0.1.0-alpha.3`. The generated UUID is a placeholder (`hello-world@example.com`). Replace it with a stable UUID you control before packaging. Update the extension name, description and supported Shell versions in `metadata.json` as appropriate. Do not claim compatibility with a Shell version you have not tested.
 
 ### Create a Node-GTK application
 

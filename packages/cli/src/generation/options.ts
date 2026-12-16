@@ -1,9 +1,9 @@
 export const generationUsage = {
-  new: 'gef new <project-name> [directory] [--type application|extension] [--dry-run] [--force]',
+  new: 'gef new <project-name> [directory] [--type application|extension|g-os-widget] [--dry-run] [--force]',
   generate: 'gef generate <component|directive|service|pipe> <PascalCaseName> [directory] [--dry-run] [--force]',
 } as const;
 
-type ProjectType = 'application' | 'extension';
+export type ProjectType = 'application' | 'extension' | 'g-os-widget';
 
 interface GenerationOptions {
   directory: string | undefined;
@@ -32,7 +32,7 @@ export function parseGenerationOptions(
     } else if (arg === '--type' && command === 'new') {
       if (projectType !== undefined) return { error: `Duplicate option: ${arg}` };
       const value = args[++index];
-      if (value !== 'application' && value !== 'extension') return { error: '--type expects application or extension.' };
+      if (value !== 'application' && value !== 'extension' && value !== 'g-os-widget') return { error: '--type expects application, extension or g-os-widget.' };
       projectType = value;
     } else if (arg.startsWith('-') || directory !== undefined) {
       return { error: `Unexpected argument: ${arg}` };

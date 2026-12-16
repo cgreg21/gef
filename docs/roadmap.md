@@ -103,6 +103,7 @@ Passe API système du 3 décembre 2026 : ajout local des helpers Cairo GTK/St, C
 - [x] Ajouter les helpers d'intégration GNOME Shell 51 nécessaires à une extension qui remplace la barre et le Dock : menus déclaratifs réactifs (`bindShellMenu`), chrome avec struts et scopes par écran (`addShellChrome`, `forEachShellMonitor`), glisser-déposer natif (`makeShellDraggable`, `registerShellDropTarget`, `addShellDragMonitor`) et animations multi-propriétés (`easeClutterActor`). Tests unitaires avec doubles des modules du Shell ; validation dans une vraie session GNOME Shell 51 à faire.
 - [x] Ajouter `presentAdwAlertDialog` et les liaisons GSettings GVariant (`a{si}`, `a{ss}`, types imbriqués). Tests unitaires ; validation GJS réelle à faire.
 - [x] Accepter les interfaces réseau sans adresse matérielle (`hardwareAddress: null`) et ignorer celles qui disparaissent pendant la lecture.
+- [x] Ajouter le type de projet `g-os-widget` : squelette `gef new --type g-os-widget`, adaptateur `defineGosWidget` vers le contrat `create(context)` de g-os, contexte typé, validation `widget.json` (`gef widget-check`) et empaquetage d'un dossier importable. Tests unitaires et essai local de bout en bout (génération, installation du paquet npm, build, empaquetage) ; validation dans une vraie session g-os à faire.
 
 ## P4 — Bibliothèque UI
 

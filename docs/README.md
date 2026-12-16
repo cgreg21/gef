@@ -27,6 +27,7 @@ Use this index to find the guide for each part of the framework.
 
 - [Architecture](architecture.md) — compiler, runtime, renderer and process boundaries.
 - [Runtimes and compatibility](runtimes.md) — prerequisites, platform matrix, validation commands and known limitations.
+- [g-os widgets](g-os-widgets.md) — `gef new --type g-os-widget`, `defineGosWidget`, the typed widget context, `widget.json` validation and packaging for the g-os widget manager.
 - [GNOME Shell integration](gnome-shell-integration.md) — declarative popup menus, layout chrome and per-monitor scopes, drag and drop, multi-property animations, Adw alert dialogs, GVariant settings and migrating an existing extension.
 - [EGO compliance](ego-compliance.md) — metadata, lifecycle, process isolation and archive requirements.
 - [npm releases](npm-release.md) — alpha/stable channels and trusted publishing setup.

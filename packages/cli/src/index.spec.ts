@@ -143,9 +143,9 @@ describe('GEF CLI', () => {
     [['new', 'Invalid_Name'], 'Project name'],
     [['new', 'demo--app'], 'Project name'],
     [['new', 'demo-'], 'Project name'],
-    [['new', 'demo', '--type'], '--type expects application or extension'],
-    [['new', 'demo', '--type', 'desktop'], '--type expects application or extension'],
-    [['new', 'demo', '--type', '--force'], '--type expects application or extension'],
+    [['new', 'demo', '--type'], '--type expects application, extension or g-os-widget'],
+    [['new', 'demo', '--type', 'desktop'], '--type expects application, extension or g-os-widget'],
+    [['new', 'demo', '--type', '--force'], '--type expects application, extension or g-os-widget'],
     [['new', 'demo', '--type', 'application', '--type', 'extension'], 'Duplicate option: --type'],
     [['generate', 'pipe', 'Truncate', '--type', 'application'], 'Unexpected argument: --type'],
     ...[['new', 'demo'], ['generate', 'service', 'User']].flatMap((command) => [
@@ -177,7 +177,7 @@ describe('GEF CLI', () => {
     expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui';");
     expect(extension).not.toContain('node-gtk');
     const projectPackage = JSON.parse(writes.find((item) => item.path.endsWith('package.json'))?.content ?? '{}') as { dependencies?: Record<string, string> };
-    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.3');
+    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.4');
     const config = JSON.parse(writes.find((item) => item.path.endsWith('gef.json'))?.content ?? '{}') as { projects: Record<string, { projectType: string }> };
     expect(config.projects['hello-world']).toMatchObject({ projectType: 'extension', sourceRoot: 'src', entryPoint: 'src/extension.ts' });
     expect(writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.gtpl')))?.content).toContain('<GefButton');
@@ -218,7 +218,7 @@ describe('GEF CLI', () => {
       bundle?: { name: string; id: string; entry: string; gtk: number };
     };
     expect(projectPackage.dependencies?.['node-gtk']).toBe('^4.1.1');
-    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.3');
+    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.4');
     expect(projectPackage.scripts?.build).toContain('gef compile src/app/app.component.gtpl');
     expect(projectPackage.scripts?.start).toContain('--import node-gtk/register');
     expect(projectPackage.scripts?.package).toBe('npm run build && node scripts/package.mjs');

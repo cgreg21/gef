@@ -44,6 +44,7 @@ jobs:
         run: |
           node --check scripts/package-app.mjs
           node --check scripts/package-shell.mjs
+          node --check scripts/package-gos-widget.mjs
           node --check scripts/package-appimage.mjs
           node --check scripts/package-windows.mjs
           node --check scripts/package-macos.mjs
@@ -93,7 +94,7 @@ jobs:
               if (!files.has(path.replace(/^\.\//, ''))) throw new Error(`Package export is absent from tarball: ${path}`);
             }
           }
-          const packagers = ['scripts/package-app.mjs', 'scripts/package-shell.mjs', 'scripts/package-appimage.mjs', 'scripts/package-windows.mjs', 'scripts/package-macos.mjs'];
+          const packagers = ['scripts/package-app.mjs', 'scripts/package-shell.mjs', 'scripts/package-gos-widget.mjs', 'scripts/package-appimage.mjs', 'scripts/package-windows.mjs', 'scripts/package-macos.mjs'];
           for (const entry of packagers.map((path) => './' + path)) {
             if (!files.has(manifest.exports?.[entry]?.slice(2))) throw new Error(`Packager export is absent from tarball: ${entry}`);
           }

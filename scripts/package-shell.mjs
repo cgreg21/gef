@@ -5,19 +5,26 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-export async function stageShellExtension(project, stage) {
-  const compiled = join(project, 'dist');
-  const framework = fileURLToPath(new URL('../dist/', import.meta.url));
-  const filter = (path) => !/\.(?:map|d\.ts)$/.test(path);
-  // Framework entry points imported by the generated project, and the
-  // framework packages embedded next to them (ui depends on runtime and shared).
-  const entries = {
-    'gnome-extension-framework/runtime': 'runtime/src/index.js',
-    'gnome-extension-framework/ui': 'ui/src/index.js',
-  };
-  const parts = ['runtime', 'shared', 'ui'];
-  await cp(compiled, stage, { recursive: true, filter: (path) => filter(path) && !parts.includes(relative(compiled, path)) });
-  await cp(join(project, 'metadata.json'), join(stage, 'metadata.json'));
+const framework = fileURLToPath(new URL('../dist/', import.meta.url));
+const skipGenerated = (path) => !/\.(?:map|d\.ts)$/.test(path);
+// Framework entry points imported by generated projects, and the framework
+// packages embedded next to them (ui depends on runtime and shared).
+const frameworkEntries = {
+  'gnome-extension-framework/runtime': 'runtime/src/index.js',
+  'gnome-extension-framework/ui': 'ui/src/index.js',
+};
+export const frameworkParts = ['runtime', 'shared', 'ui'];
+
+/** Copies a project's compiled output into `stage`, leaving out source maps and declarations. */
+export async function copyCompiledOutput(compiled, stage) {
+  await cp(compiled, stage, { recursive: true, filter: (path) => skipGenerated(path) && !frameworkParts.includes(relative(compiled, path)) });
+}
+
+/**
+ * Rewrites `gnome-extension-framework/*` imports in every staged JavaScript file to relative paths, then
+ * embeds the framework runtime, shared and ui modules in the stage, so GJS can load them without npm.
+ */
+export async function embedFramework(stage) {
   for (const file of await readdir(stage, { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || !file.name.endsWith('.js')) continue;
     const path = join(file.parentPath, file.name);
@@ -25,7 +32,7 @@ export async function stageShellExtension(project, stage) {
     let updated = source;
     const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);
     for (const ref of ts.preProcessFile(source, true, true).importedFiles.reverse()) {
-      const entry = entries[ref.fileName];
+      const entry = frameworkEntries[ref.fileName];
       if (!entry) continue;
       const specifier = relative(dirname(path), join(stage, entry)).split(sep).join('/');
       scanner.setTextPos(ref.pos);
@@ -34,10 +41,16 @@ export async function stageShellExtension(project, stage) {
     }
     if (updated !== source) await writeFile(path, updated);
   }
-  for (const part of parts) {
+  for (const part of frameworkParts) {
     await mkdir(join(stage, part), { recursive: true });
-    await cp(join(framework, part, 'src'), join(stage, part, 'src'), { recursive: true, filter });
+    await cp(join(framework, part, 'src'), join(stage, part, 'src'), { recursive: true, filter: skipGenerated });
   }
+}
+
+export async function stageShellExtension(project, stage) {
+  await copyCompiledOutput(join(project, 'dist'), stage);
+  await cp(join(project, 'metadata.json'), join(stage, 'metadata.json'));
+  await embedFramework(stage);
 }
 
 export async function packageShellExtension() {

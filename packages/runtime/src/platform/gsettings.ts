@@ -71,3 +71,66 @@ export function bindGSettingsStrv(settings: GSettingsStrvSource, key: string, sc
     left.length === right.length && left.every((value, index) => value === right[index]);
   return bindGSettingsValue(settings, key, (name) => settings.get_strv(name), (name, value) => settings.set_strv(name, value), scope, equalStrings);
 }
+
+/** A GLib.Variant as returned by `Gio.Settings.get_value()`. */
+export interface GSettingsVariant {
+  recursiveUnpack(): unknown;
+}
+
+export interface GSettingsVariantSource extends GSettingsSource {
+  get_value(key: string): GSettingsVariant;
+  set_value(key: string, value: GSettingsVariant): boolean | void;
+}
+
+/** The GLib namespace, or just a `Variant` constructor, used to pack values written back to GSettings. */
+export interface GSettingsVariantNamespace {
+  readonly Variant: new (signature: string, value: unknown) => GSettingsVariant;
+}
+
+const variantSignature = /^[a-z{}()?*@&^vgsoybnqiuxtdh]+$/;
+
+/** Structural equality for unpacked GVariant values (plain objects, arrays and primitives). */
+export function equalUnpackedVariants(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  const rightRecord = right as Record<string, unknown>;
+  const leftRecord = left as Record<string, unknown>;
+  return leftKeys.every((key) => Object.hasOwn(rightRecord, key) && equalUnpackedVariants(leftRecord[key], rightRecord[key]));
+}
+
+/**
+ * Bridges a GSettings key of any GVariant type (for example `a{si}`, `a{ss}` or `a{sa{si}}`) to a writable
+ * reactive signal. Values are read with `recursiveUnpack()` and written back with `new GLib.Variant(signature, value)`.
+ * Replace the signal value instead of mutating it in place: equality is structural, so a mutated object is not written.
+ */
+export function bindGSettingsVariant<T>(
+  settings: GSettingsVariantSource,
+  key: string,
+  signature: string,
+  GLib: GSettingsVariantNamespace,
+  scope?: ResourceScope,
+) {
+  if (!variantSignature.test(signature)) throw new TypeError(`Invalid GVariant signature "${signature}".`);
+  return bindGSettingsValue<T>(
+    settings,
+    key,
+    (name) => settings.get_value(name).recursiveUnpack() as T,
+    (name, value) => { settings.set_value(name, new GLib.Variant(signature, value)); },
+    scope,
+    equalUnpackedVariants,
+  );
+}
+
+/** Binds an `a{si}` key, such as a per-item position or size map. */
+export function bindGSettingsIntMap(settings: GSettingsVariantSource, key: string, GLib: GSettingsVariantNamespace, scope?: ResourceScope) {
+  return bindGSettingsVariant<Readonly<Record<string, number>>>(settings, key, 'a{si}', GLib, scope);
+}
+
+/** Binds an `a{ss}` key, such as an identifier-to-name map. */
+export function bindGSettingsStringMap(settings: GSettingsVariantSource, key: string, GLib: GSettingsVariantNamespace, scope?: ResourceScope) {
+  return bindGSettingsVariant<Readonly<Record<string, string>>>(settings, key, 'a{ss}', GLib, scope);
+}

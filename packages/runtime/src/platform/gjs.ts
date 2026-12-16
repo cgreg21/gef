@@ -190,7 +190,8 @@ export function animateClutterActor(
   const cancel = () => {
     if (!active) return;
     active = false;
-    actor.remove_transition(options.property);
+    // Clutter names implicit transitions after the GObject property, with dashes (scale_x -> scale-x).
+    actor.remove_transition(options.property.replace(/_/g, '-'));
   };
   scope?.add(cancel);
   return cancel;

@@ -102,6 +102,14 @@ describe('GJS platform helpers', () => {
     expect(actor.remove_transition).toHaveBeenCalledTimes(1);
   });
 
+  it('removes underscore-named transitions by their dashed Clutter name', () => {
+    const actor = { ease: vi.fn(), remove_transition: vi.fn() };
+    const cancel = animateClutterActor(actor, { property: 'translation_y', value: -8, duration: 80 });
+    expect(actor.ease).toHaveBeenCalledWith({ translation_y: -8, duration: 80 });
+    cancel();
+    expect(actor.remove_transition).toHaveBeenCalledWith('translation-y');
+  });
+
   it('connects a GObject signal and disconnects it once with its scope', () => {
     const source = { connect: vi.fn(() => 7), disconnect: vi.fn() };
     const scope = new ResourceScope();

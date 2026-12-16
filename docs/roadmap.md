@@ -100,6 +100,9 @@ Passe API système du 3 décembre 2026 : ajout local des helpers Cairo GTK/St, C
 - [x] Fournir des lecteurs GIO typés pour les fichiers UTF-8, les signaux GObject, les ordinateurs Linux CPU/RAM, UPower, DRM/GPU, les systèmes de fichiers et les compteurs réseau.
 - [x] Ajouter les informations disque GIO par chemin absolu : type de système de fichiers, taille totale/libre/utilisée et pourcentage utilisé; les attributs manquants ou les valeurs incohérentes produisent une erreur explicite.
 - [x] Ajouter les informations réseau Linux/GJS : état opérationnel, adresse matérielle et compteurs cumulés RX/TX, erreurs et paquets perdus. Documenter que les adresses IP, DNS, connectivité et débits instantanés ne sont pas calculés.
+- [x] Ajouter les helpers d'intégration GNOME Shell 51 nécessaires à une extension qui remplace la barre et le Dock : menus déclaratifs réactifs (`bindShellMenu`), chrome avec struts et scopes par écran (`addShellChrome`, `forEachShellMonitor`), glisser-déposer natif (`makeShellDraggable`, `registerShellDropTarget`, `addShellDragMonitor`) et animations multi-propriétés (`easeClutterActor`). Tests unitaires avec doubles des modules du Shell ; validation dans une vraie session GNOME Shell 51 à faire.
+- [x] Ajouter `presentAdwAlertDialog` et les liaisons GSettings GVariant (`a{si}`, `a{ss}`, types imbriqués). Tests unitaires ; validation GJS réelle à faire.
+- [x] Accepter les interfaces réseau sans adresse matérielle (`hardwareAddress: null`) et ignorer celles qui disparaissent pendant la lecture.
 
 ## P4 — Bibliothèque UI
 

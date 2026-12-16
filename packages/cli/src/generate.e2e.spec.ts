@@ -114,6 +114,8 @@ describe('generated project smoke tests', () => {
         await stageShellExtension(project, staged);
         expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/runtime\/src\/index\.js['"]/);
         expect(await readFile(join(staged, 'app/app.component.js'), 'utf8')).toMatch(/from ['"]\.\.\/runtime\/src\/index\.js['"]/);
+        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/ui\/src\/index\.js['"]/);
+        expect(await readFile(join(staged, 'ui/src/index.js'), 'utf8')).toContain('platform/gnome-shell.js');
         expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toContain('gnome-extension-framework/runtime');
         expect(await runCli(['ego-check', staged])).toBe(0);
       }

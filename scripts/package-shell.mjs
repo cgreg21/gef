@@ -9,25 +9,32 @@ export async function stageShellExtension(project, stage) {
   const compiled = join(project, 'dist');
   const framework = fileURLToPath(new URL('../dist/', import.meta.url));
   const filter = (path) => !/\.(?:map|d\.ts)$/.test(path);
-  await cp(compiled, stage, { recursive: true, filter: (path) => filter(path) && !['runtime', 'shared'].includes(relative(compiled, path)) });
+  // Framework entry points imported by the generated project, and the
+  // framework packages embedded next to them (ui depends on runtime and shared).
+  const entries = {
+    'gnome-extension-framework/runtime': 'runtime/src/index.js',
+    'gnome-extension-framework/ui': 'ui/src/index.js',
+  };
+  const parts = ['runtime', 'shared', 'ui'];
+  await cp(compiled, stage, { recursive: true, filter: (path) => filter(path) && !parts.includes(relative(compiled, path)) });
   await cp(join(project, 'metadata.json'), join(stage, 'metadata.json'));
-  const entry = join(stage, 'runtime/src/index.js');
   for (const file of await readdir(stage, { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || !file.name.endsWith('.js')) continue;
     const path = join(file.parentPath, file.name);
     const source = await readFile(path, 'utf8');
-    const specifier = relative(dirname(path), entry).split(sep).join('/');
     let updated = source;
     const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);
     for (const ref of ts.preProcessFile(source, true, true).importedFiles.reverse()) {
-      if (ref.fileName !== 'gnome-extension-framework/runtime') continue;
+      const entry = entries[ref.fileName];
+      if (!entry) continue;
+      const specifier = relative(dirname(path), join(stage, entry)).split(sep).join('/');
       scanner.setTextPos(ref.pos);
       scanner.scan();
       updated = updated.slice(0, ref.pos) + JSON.stringify(specifier.startsWith('.') ? specifier : './' + specifier) + updated.slice(scanner.getTextPos());
     }
     if (updated !== source) await writeFile(path, updated);
   }
-  for (const part of ['runtime', 'shared']) {
+  for (const part of parts) {
     await mkdir(join(stage, part), { recursive: true });
     await cp(join(framework, part, 'src'), join(stage, part, 'src'), { recursive: true, filter });
   }

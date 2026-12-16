@@ -212,8 +212,11 @@ function emitGtplTemplateInternal(
     const statements: string[] = [];
     const rendered: string[] = [];
     const contentNodes = items.filter((node) => node.kind !== 'let-declaration' && !isWhitespaceOnlyText(node));
+    // Formatting whitespace is dropped when the children are only widgets and
+    // control-flow blocks; any real text keeps every whitespace node around it.
     const isElementContainer = contentNodes.length > 0
-      && contentNodes.every((node) => node.kind === 'element');
+      && contentNodes.every((node) => node.kind === 'element' || node.kind === 'if-block'
+        || node.kind === 'for-block' || node.kind === 'switch-block');
     const nodes = isElementContainer
       ? items.filter((node) => node.kind === 'let-declaration' || !isWhitespaceOnlyText(node))
       : items;

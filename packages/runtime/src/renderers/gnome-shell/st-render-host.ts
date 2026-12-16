@@ -158,7 +158,9 @@ function propertyName(name: string): string {
 function appendChildren(parent: StActor, children: readonly StActor[]): void {
   if (typeof parent.set_child === 'function') {
     if (children.length > 1) throw new Error('This St container accepts only one child.');
-    parent.set_child(children[0] ?? null);
+    // Without template children, keep a child given through a [child] binding.
+    const [child] = children;
+    if (child) parent.set_child(child);
     return;
   }
   if (typeof parent.add_child !== 'function' && children.length > 0) {

@@ -105,6 +105,28 @@ describe('emitGtplTemplate', () => {
     expect(source).toContain('runtime.element("AdwActionRow"');
   });
 
+  it('ignores formatting whitespace around control-flow blocks between widgets', () => {
+    const parsed = parseGtpl(`<Flex>
+  <StLabel text="a" />
+  @if (shown) {
+    <StIcon />
+  }
+  @for (item of items; track item) {
+    <StLabel [text]="item" />
+  }
+  @switch (mode) {
+    @case ('x') { <StLabel text="x" /> }
+  }
+</Flex>`);
+    expect(parsed.diagnostics).toEqual([]);
+    expect(emitGtplTemplate(parsed.nodes)).not.toContain('runtime.text(');
+  });
+
+  it('keeps whitespace next to control-flow blocks inside text content', () => {
+    const output = emit('<StLabel>Hello @if (shown) {world}</StLabel>');
+    expect(output).toContain('runtime.text("Hello ")');
+  });
+
   it('preserves whitespace that belongs to text content', () => {
     const output = emit('<StLabel>\\n  Hello\\n</StLabel>');
     expect(output).toContain('\\\\n  Hello\\\\n');

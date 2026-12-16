@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createStRenderHost, type StActor, type StNamespace, type StWidgetConstructor } from './st-render-host.js';
 import { createGtplRenderRuntime } from '../../rendering/gtpl-runtime.js';
 import { signal } from '../../reactivity/signal.js';
@@ -208,6 +208,20 @@ describe('createStRenderHost', () => {
     expect(actor.properties.style_class).toBe('active');
     expect(actor.properties.style).toBe('color: red;');
     host.destroy(actor);
+  });
+
+  it('keeps a child given through a [child] binding on single-child containers', () => {
+    const host = createStRenderHost(createSt());
+    const button = new FakeActor();
+    const setChild = vi.spyOn(FakeBin.prototype, 'set_child');
+    try {
+      const bin = host.element('StBin', { child: { kind: 'binding', get: () => button } }, undefined) as FakeActor;
+      expect(bin.properties.child).toBe(button);
+      expect(setChild).not.toHaveBeenCalledWith(null);
+      host.destroy(bin);
+    } finally {
+      setChild.mockRestore();
+    }
   });
 
   it('creates registered St widgets with normalized GObject property names', () => {

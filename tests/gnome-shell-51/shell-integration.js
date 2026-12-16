@@ -75,7 +75,7 @@ function checkDragAndDrop({ St, Main, DND, gef }) {
   Main.uiGroup.add_child(icon);
   try {
     const handle = gef.makeShellDraggable(DND, icon, { params: { restoreOnSuccess: true }, onBegin: () => {} }, scope);
-    assert(typeof handle.draggable.startDrag === 'function', 'makeShellDraggable did not return a native draggable.');
+    assert(handle.draggable.actor === icon && typeof handle.draggable.connect === 'function', 'makeShellDraggable did not return a native draggable attached to the actor.');
     gef.registerShellDropTarget(DND, icon, { handleDragOver: () => 'copy', acceptDrop: () => true }, scope);
     assert(icon._delegate.handleDragOver(null, null, 0, 0, 0) === DND.DragMotionResult.COPY_DROP, 'The drop target did not map "copy" to DND.DragMotionResult.COPY_DROP.');
     assert(icon._delegate.acceptDrop(null, null, 0, 0, 0) === true, 'The drop target did not accept the drop.');

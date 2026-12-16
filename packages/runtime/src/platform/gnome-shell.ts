@@ -313,7 +313,8 @@ export interface ShellDragActor {
 }
 
 export interface ShellDraggable extends SignalSource {
-  startDrag?(stageX: number, stageY: number, time: number, sequence?: unknown, device?: unknown): void;
+  /** Source actor the draggable is attached to. GNOME Shell 51 starts drags through its own gesture, so there is no public `startDrag`. */
+  readonly actor?: unknown;
 }
 
 export interface ShellDragMonitor {

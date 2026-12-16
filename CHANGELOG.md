@@ -9,6 +9,7 @@ pre-1.0 releases may introduce breaking changes between minor versions.
 - Real GNOME Shell 51 checks in CI for `bindShellMenu`, `addShellChrome`, `forEachShellMonitor`, the drag-and-drop helpers, `easeClutterActor`, `defineGosWidget` with the St UI registry and the Linux network and system readers; GTK4 smoke checks for `presentAdwAlertDialog` and GVariant settings (`a{si}`, `a{sa{si}}`).
 - `GefTabs` keeps `selectedIndex` within its labels: an index past the last tab is refused once labels are known, and the selection falls back to the last tab when labels shrink.
 - CI and publishing install dependencies with `npm ci`, so they test exactly what `package-lock.json` locks.
+- Fix: the GTPL compiler drops formatting whitespace around `@if`, `@for` and `@switch` blocks placed between widgets. Before, each line break became an empty `St.Label` (or GTK label) in the rendered view, for example in the `--type g-os-widget` scaffold.
 - Fix: the `ShellDraggable` type no longer declares a `startDrag` method, which GNOME Shell 51 does not have (drags start through its own gesture); it exposes the source `actor` instead.
 - Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.5`.
 

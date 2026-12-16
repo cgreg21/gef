@@ -1,6 +1,6 @@
 {
   "uuid": "gef-repeat-probe@example.com",
   "name": "GEF native renderer tests",
-  "description": "CI check for keyed rows and Flex allocations on native St actors",
+  "description": "CI check for keyed rows, Flex allocations, Shell integration helpers and g-os widgets on native St actors",
   "shell-version": ["51"]
 }

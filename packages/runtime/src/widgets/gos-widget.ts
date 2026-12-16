@@ -1,5 +1,5 @@
 import { ResourceScope } from '../resources/resource-scope.js';
-import { InjectionToken, Injector } from '../di/injector.js';
+import { InjectionToken, Injector, type Provider } from '../di/injector.js';
 import { Signal, effect, type ReadonlySignal } from '../reactivity/signal.js';
 import { mountDecoratedComponent } from '../components/component-ref.js';
 import type { ComponentRegistry } from '../components/component-registry.js';
@@ -89,8 +89,8 @@ export interface GosWidgetResult {
 }
 
 /**
- * The typed context available to a GEF widget component through its `context` input. Components registered with a
- * factory (`ComponentRegistry.register`) can also resolve it from the injector with {@link GOS_WIDGET_CONTEXT}.
+ * The typed context available to a GEF widget component through its `context` input, or anywhere in the widget
+ * with `inject(GOS_WIDGET_CONTEXT)` (component constructors, field initializers, services).
  */
 export interface GosWidgetContext<Config extends Readonly<Record<string, GosWidgetConfigValue>> = Readonly<Record<string, GosWidgetConfigValue>>, State extends GosWidgetState = GosWidgetState> {
   readonly target: GosWidgetTarget;
@@ -123,7 +123,7 @@ export const GOS_WIDGET_CONTEXT = new InjectionToken<GosWidgetContext>('GOS_WIDG
 
 export interface GosWidgetDefinition<Instance> {
   /** The decorated root component. Declared inputs among `context`, `config`, `target`, `square` and `iconSize` are set. */
-  readonly component: new () => Instance;
+  readonly component: new (...dependencies: any[]) => Instance;
   /** Render function compiled from the component template by `gef compile`. */
   readonly render: GtplRenderFunction<Instance, StActor>;
   /** `gi://St`, imported by the widget entry point. */
@@ -134,6 +134,8 @@ export interface GosWidgetDefinition<Instance> {
   readonly popupMenu?: StPopupMenuNamespace;
   /** Component registry, e.g. `createStUiRegistry()`. A factory gets a fresh registry per widget instance. */
   readonly components?: ComponentRegistry<StActor> | (() => ComponentRegistry<StActor>);
+  /** Services shared by the widget's components; they can depend on {@link GOS_WIDGET_CONTEXT}. */
+  readonly providers?: readonly Provider[];
   /** Chooses the actor used to drag the widget on the desktop grid; defaults to the root actor. */
   readonly dragHandle?: (root: StActor, instance: Instance) => StActor | undefined;
   /**
@@ -207,7 +209,7 @@ export function defineGosWidget<Instance>(definition: GosWidgetDefinition<Instan
         raw,
       });
 
-      const injector = new Injector([{ provide: GOS_WIDGET_CONTEXT, useValue: context }]);
+      const injector = new Injector([{ provide: GOS_WIDGET_CONTEXT, useValue: context }, ...(definition.providers ?? [])]);
       scope.add(() => injector.destroy());
       const host = createStRenderHost(definition.St, {
         ...(definition.clutter ? { clutter: definition.clutter } : {}),

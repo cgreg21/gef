@@ -1,5 +1,14 @@
-export interface ComponentOptions { readonly selector: string; readonly template?: string; readonly templateUrl?: string; readonly styles?: readonly string[]; }
-export interface ComponentMetadata { readonly selector: string; readonly template: string; readonly templateUrl?: string; readonly styles: readonly string[]; readonly hostBindings: readonly HostBindingMetadata[]; readonly inputs: readonly string[]; readonly outputs: readonly string[]; readonly inputBindings: readonly InputBindingMetadata[]; readonly outputBindings: readonly OutputBindingMetadata[]; }
+export interface ComponentOptions {
+  readonly selector: string;
+  readonly template?: string;
+  readonly templateUrl?: string;
+  readonly styles?: readonly string[];
+  /** Providers registered in the component's own child injector (runtime `Provider` objects). */
+  readonly providers?: readonly unknown[];
+  /** Injection tokens resolved, in order, as constructor arguments when GEF creates the component. */
+  readonly deps?: readonly unknown[];
+}
+export interface ComponentMetadata { readonly providers: readonly unknown[]; readonly deps: readonly unknown[]; readonly selector: string; readonly template: string; readonly templateUrl?: string; readonly styles: readonly string[]; readonly hostBindings: readonly HostBindingMetadata[]; readonly inputs: readonly string[]; readonly outputs: readonly string[]; readonly inputBindings: readonly InputBindingMetadata[]; readonly outputBindings: readonly OutputBindingMetadata[]; }
 export interface DirectiveOptions { readonly selector: string; }
 export interface InputBindingMetadata { readonly publicName: string; readonly member: string; }
 export interface OutputBindingMetadata { readonly publicName: string; readonly member: string; }
@@ -85,7 +94,8 @@ export function Component(options: ComponentOptions): ClassDecorator {
     }
     const members = collectMembers(target);
     const inputs = names(members, 'input'); const outputs = names(members, 'output');
-    components.set(target, Object.freeze({ selector: options.selector, template: options.template ?? '', ...(options.templateUrl ? { templateUrl: options.templateUrl } : {}), styles: Object.freeze([...(options.styles ?? [])]), hostBindings: Object.freeze(members.filter((item): item is Extract<MemberMetadata, { kind: 'host-binding' }> => item.kind === 'host-binding').map(({ member, property }) => Object.freeze({ member, property }))), inputs, outputs, inputBindings: bindings(members, 'input') as readonly InputBindingMetadata[], outputBindings: bindings(members, 'output') as readonly OutputBindingMetadata[] }));
+    if (options.deps?.some((token) => token === undefined || token === null)) throw new TypeError(`Component "${options.selector}" has an undefined dependency token; check for circular imports.`);
+    components.set(target, Object.freeze({ providers: Object.freeze([...(options.providers ?? [])]), deps: Object.freeze([...(options.deps ?? [])]), selector: options.selector, template: options.template ?? '', ...(options.templateUrl ? { templateUrl: options.templateUrl } : {}), styles: Object.freeze([...(options.styles ?? [])]), hostBindings: Object.freeze(members.filter((item): item is Extract<MemberMetadata, { kind: 'host-binding' }> => item.kind === 'host-binding').map(({ member, property }) => Object.freeze({ member, property }))), inputs, outputs, inputBindings: bindings(members, 'input') as readonly InputBindingMetadata[], outputBindings: bindings(members, 'output') as readonly OutputBindingMetadata[] }));
   };
 }
 /** Declares a behavior attached to matching native or component host elements. */

@@ -104,6 +104,8 @@ Passe API système du 3 décembre 2026 : ajout local des helpers Cairo GTK/St, C
 - [x] Ajouter `presentAdwAlertDialog` et les liaisons GSettings GVariant (`a{si}`, `a{ss}`, types imbriqués). Tests unitaires ; validation GJS réelle à faire.
 - [x] Accepter les interfaces réseau sans adresse matérielle (`hardwareAddress: null`) et ignorer celles qui disparaissent pendant la lecture.
 - [x] Ajouter le type de projet `g-os-widget` : squelette `gef new --type g-os-widget`, adaptateur `defineGosWidget` vers le contrat `create(context)` de g-os, contexte typé, validation `widget.json` (`gef widget-check`) et empaquetage d'un dossier importable. Tests unitaires et essai local de bout en bout (génération, installation du paquet npm, build, empaquetage) ; validation dans une vraie session g-os à faire.
+- [x] Injection de dépendances dans les composants décorés : `providers` et `deps` dans `@Component`, `inject()` dans les constructeurs, initialiseurs de champs et fournisseurs.
+- [x] Valider dans GNOME Shell 51 réel (sonde CI) les menus, le chrome, les écrans, le glisser-déposer, les animations, `defineGosWidget` et les lecteurs système ; valider `presentAdwAlertDialog` et les réglages GVariant dans le smoke test GTK4.
 
 ## P4 — Bibliothèque UI
 

@@ -60,12 +60,13 @@ Options :
 | `clutter` | `gi://Clutter`, nécessaire aux `Flex` en retour à la ligne ou pondérés et aux zones de texte. |
 | `popupMenu` | `popupMenu.js` du Shell, nécessaire à `GefSelect`. |
 | `components` | Registre de composants, ou fabrique (`createStUiRegistry`) appelée pour chaque instance. |
+| `providers` | Services partagés par les composants du widget, voir [l'injection de dépendances](components.md#dependency-injection). |
 | `dragHandle` | Choisit l'acteur qui sert à déplacer le widget sur la grille du bureau. |
 | `dock` | Remplace la vue dans le Dock, par exemple `(raw) => raw.api.createDockBuiltin('clock', raw)`. Si elle renvoie `undefined`, le composant est utilisé. |
 
 ## Le contexte du widget
 
-Le composant reçoit en entrée `@Input() context`, de type `GosWidgetContext<Config, State>`. S'il les déclare, il reçoit aussi les entrées `config`, `target`, `square` et `iconSize`. Les composants enregistrés avec une fabrique peuvent aussi le lire dans l'injecteur avec `GOS_WIDGET_CONTEXT`.
+Le composant reçoit en entrée `@Input() context`, de type `GosWidgetContext<Config, State>`. S'il les déclare, il reçoit aussi les entrées `config`, `target`, `square` et `iconSize`. Partout dans le widget (constructeur ou initialiseur de champ d'un composant, service), `inject(GOS_WIDGET_CONTEXT)` donne le même contexte. L'option `providers` de `defineGosWidget` déclare des services communs aux composants du widget.
 
 | Champ | Contenu |
 | --- | --- |

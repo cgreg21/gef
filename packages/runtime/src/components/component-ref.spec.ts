@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InjectionToken, Injector } from '../di/injector.js';
+import { InjectionToken, Injector, inject } from '../di/injector.js';
 import { mountComponent, mountDecoratedComponent } from './component-ref.js';
 import { ComponentRegistry } from './component-registry.js';
 import { Component, Input } from '../../../shared/src/components/metadata.js';
@@ -244,5 +244,51 @@ describe('mountComponent', () => {
     }, parent, createHost())).toThrow('render failed');
     expect(order).toEqual(['component', 'injector']);
     parent.destroy();
+  });
+});
+
+describe('dependency injection in decorated components', () => {
+  const host = (): GtplRenderHost<Node> => createHost();
+  const render = (_instance: unknown, runtime: { text(value: string): Node }) => runtime.text('view');
+
+  it('passes deps as constructor arguments and supports inject() in field initializers', () => {
+    const CLOCK = new InjectionToken<{ now(): string }>('CLOCK');
+    class Settings { readonly theme = 'dark'; }
+    @Component({ selector: 'di-widget', template: '<StLabel />', providers: [{ provide: Settings, useClass: Settings }], deps: [Settings] })
+    class DiWidget {
+      readonly clock = inject(CLOCK);
+      constructor(readonly settings: Settings) {}
+    }
+    const parent = new Injector([{ provide: CLOCK, useValue: { now: () => '12:00' } }]);
+    const component = mountDecoratedComponent(DiWidget, render, parent, host());
+    expect(component.instance.settings.theme).toBe('dark');
+    expect(component.instance.clock.now()).toBe('12:00');
+    expect(component.injector.get(Settings)).toBe(component.instance.settings);
+    expect(() => parent.get(Settings)).toThrow('No provider for "Settings"');
+    component.destroy();
+    parent.destroy();
+  });
+
+  it('lets class and factory providers call inject() and rejects inject() outside creation', () => {
+    const NAME = new InjectionToken<string>('NAME');
+    class Greeter { readonly name = inject(NAME); }
+    const injector = new Injector([{ provide: NAME, useValue: 'g-os' }, { provide: Greeter, useClass: Greeter }]);
+    expect(injector.get(Greeter).name).toBe('g-os');
+    expect(() => inject(NAME)).toThrow('inject() can only be called');
+    injector.destroy();
+  });
+
+  it('injects services into components registered with registerType', () => {
+    const LABEL = new InjectionToken<string>('LABEL');
+    @Component({ selector: 'di-child', template: '<StLabel />', deps: [LABEL] })
+    class DiChild { constructor(readonly label: string) {} }
+    const registry = new ComponentRegistry<Node>().registerType(DiChild, render);
+    const definition = registry.match('di-child', {})!;
+    const instance = definition.create(new Injector([{ provide: LABEL, useValue: 'injected' }])) as DiChild;
+    expect(instance.label).toBe('injected');
+  });
+
+  it('reports an undefined dependency token at declaration time', () => {
+    expect(() => Component({ selector: 'broken', template: '<StLabel />', deps: [undefined] })(class {})).toThrow('undefined dependency token');
   });
 });

@@ -2,9 +2,15 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
+import Gio from 'gi://Gio';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
+import { checkShellIntegration } from './shell-integration.js';
 import { checkNativeFlex, checkNativeGrow, checkNativeWrap } from './native-flex.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
-import { createGtplRenderRuntime, createStRenderHost, signal } from './candidate/runtime/src/index.js';
+import * as gef from './candidate/runtime/src/index.js';
+import * as ui from './candidate/ui/src/index.js';
 import { checkNativeRepeat } from './native-repeat.js';
 
 export default class RepeatProbe extends Extension {
@@ -17,18 +23,21 @@ export default class RepeatProbe extends Extension {
     this._task = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 30, () => {
       if (!stage.is_mapped() && GLib.get_monotonic_time() < deadline) return GLib.SOURCE_CONTINUE;
       this._task = 0;
+      const fail = (error) => GLib.file_set_contents(result, `${error}\n${error.stack}`);
       try {
         if (!stage.is_mapped()) throw new Error(`Unmapped Shell stage: visible=${stage.visible}, size=${stage.width}x${stage.height}`);
         this._check(stage);
-        GLib.file_set_contents(result, 'ok');
+        checkShellIntegration({ St, Clutter, Gio, Main, PopupMenu, DND, gef, ui })
+          .then(() => GLib.file_set_contents(result, 'ok'), fail);
       } catch (error) {
-        GLib.file_set_contents(result, `${error}\n${error.stack}`);
+        fail(error);
       }
       return GLib.SOURCE_REMOVE;
     });
   }
 
   _check(stage) {
+    const { createGtplRenderRuntime, createStRenderHost, signal } = gef;
     const host = createStRenderHost(St, { clutter: Clutter });
     const runtime = createGtplRenderRuntime(host);
     checkNativeFlex({ host, runtime, signal,

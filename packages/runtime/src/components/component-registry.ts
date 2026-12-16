@@ -1,6 +1,7 @@
 import { getComponentMetadata } from '../../../shared/src/components/metadata.js';
 import type { ComponentDefinition, ComponentInput, ComponentOutput } from './component-ref.js';
 import type { GtplRenderFunction } from '../rendering/gtpl-runtime.js';
+import { createInjectable, type Provider, type Token } from '../di/injector.js';
 
 export class ComponentRegistry<Node> {
   readonly #entries: Array<{ selector: string; definition: ComponentDefinition<object, Node> }> = [];
@@ -15,7 +16,7 @@ export class ComponentRegistry<Node> {
   }
 
   registerType<Instance>(
-    type: new () => Instance,
+    type: new (...dependencies: any[]) => Instance,
     render: GtplRenderFunction<Instance, Node>,
     options: Omit<ComponentDefinition<Instance, Node>, 'create' | 'render' | 'inputs' | 'outputs' | 'hostBindings'> = {},
   ): this {
@@ -23,7 +24,8 @@ export class ComponentRegistry<Node> {
     if (!metadata) throw new TypeError('Cannot register a component without @Component metadata.');
     return this.registerMetadata(metadata, {
       ...options,
-      create: () => new type(),
+      providers: [...(metadata.providers as readonly Provider[]), ...(options.providers ?? [])],
+      create: (injector) => createInjectable(type, injector, metadata.deps as readonly Token[]),
       render,
     });
   }

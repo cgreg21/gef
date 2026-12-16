@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: ESLint
         run: npm run lint
       - name: TypeScript typecheck
@@ -131,7 +131,7 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: TypeScript typecheck and unit tests
         run: npm run check
       - name: Verify Windows Node-GTK bindings and Kitchen Sink widget tree
@@ -164,7 +164,7 @@ jobs:
       - name: Install GTK4 and libadwaita
         run: brew install gtk4 libadwaita adwaita-icon-theme gobject-introspection pkg-config
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Typecheck and unit tests
         run: npm run check
       - name: Build and launch standalone macOS application
@@ -235,7 +235,7 @@ jobs:
           # The container's /tmp tmpfs is not executable. The installed gef CLI
           # must run directly from its consumer, just as it does on a desktop.
           docker exec --user ci "$container" mkdir -m 700 /home/ci/gef-tmp
-          docker exec --user ci --env TMPDIR=/home/ci/gef-tmp "$container" bash -lc "cd /workspace && npm install --ignore-scripts --no-audit --no-fund && npm run test:gnome:generated -- /candidate/gef.tgz"
+          docker exec --user ci --env TMPDIR=/home/ci/gef-tmp "$container" bash -lc "cd /workspace && npm ci --ignore-scripts --no-audit --no-fund && npm run test:gnome:generated -- /candidate/gef.tgz"
 
   gtk-integration:
     needs: quality
@@ -254,7 +254,7 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Install GTK4 integration dependencies
         run: sudo apt-get update && sudo apt-get install -y rustc gjs gir1.2-gtk-4.0 libgtk-4-dev gir1.2-adw-1 libglib2.0-bin libgirepository-1.0-1 gir1.2-girepository-2.0 xvfb xdotool
       - name: Install Node-GTK runtime

@@ -5,7 +5,10 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {
   bindGSettingsBoolean,
+  bindGSettingsIntMap,
+  bindGSettingsVariant,
   createGtkRenderHost,
+  presentAdwAlertDialog,
   mountGtplTemplate,
   ResourceScope,
   loadGtkStylesheet,
@@ -156,6 +159,48 @@ for (let cycle = 1; cycle <= 3; cycle += 1) {
   }
   preferencesScope.dispose();
   preferencesWindow.destroy();
+}
+
+// GVariant settings: a temporary compiled schema with dictionary and tuple-array keys, on a memory backend.
+const variantSchemaDir = GLib.dir_make_tmp('gef-variant-schema-XXXXXX');
+GLib.file_set_contents(GLib.build_filenamev([variantSchemaDir, 'org.gef.test.variants.gschema.xml']), `<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gef.test.variants" path="/org/gef/test/variants/">
+    <key name="positions" type="a{si}"><default>{'files': 1}</default></key>
+    <key name="layouts" type="a{sa{si}}"><default>{}</default></key>
+  </schema>
+</schemalist>`);
+const [compiled, , compileErrors, compileStatus] = GLib.spawn_command_line_sync(`glib-compile-schemas ${GLib.shell_quote(variantSchemaDir)}`);
+if (!compiled || compileStatus !== 0) throw new Error(`glib-compile-schemas failed (status ${compileStatus}, ${compileErrors?.length ?? 0} bytes of errors).`);
+const variantSource = Gio.SettingsSchemaSource.new_from_directory(variantSchemaDir, null, false);
+const variantSettings = Gio.Settings.new_full(variantSource.lookup('org.gef.test.variants', false), Gio.memory_settings_backend_new(), null);
+const variantScope = new ResourceScope();
+const positions = bindGSettingsIntMap(variantSettings, 'positions', GLib, variantScope);
+if (positions.get().files !== 1) throw new Error(`a{si} default was not unpacked: ${JSON.stringify(positions.get())}`);
+positions.set({ files: 2, terminal: 5 });
+const storedPositions = variantSettings.get_value('positions').recursiveUnpack();
+if (storedPositions.files !== 2 || storedPositions.terminal !== 5) throw new Error(`a{si} write failed: ${JSON.stringify(storedPositions)}`);
+const layouts = bindGSettingsVariant(variantSettings, 'layouts', 'a{sa{si}}', GLib, variantScope);
+variantSettings.set_value('layouts', new GLib.Variant('a{sa{si}}', { main: { x: 4 } }));
+if (layouts.get().main?.x !== 4) throw new Error(`a{sa{si}} change did not reach the signal: ${JSON.stringify(layouts.get())}`);
+variantScope.dispose();
+
+// Adw.AlertDialog (libadwaita 1.5+): build, present and close through the scope.
+if (Adw.AlertDialog) {
+  const dialogWindow = new Gtk.Window();
+  dialogWindow.present();
+  const dialogScope = new ResourceScope();
+  const answer = presentAdwAlertDialog(Adw, dialogWindow, {
+    heading: 'Delete?',
+    body: 'GEF smoke test',
+    responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'delete', label: 'Delete', appearance: 'destructive' }],
+    defaultResponse: 'delete',
+  }, dialogScope);
+  dialogScope.dispose();
+  if (await answer !== 'cancel') throw new Error('Disposing the alert dialog scope did not resolve with the close response.');
+  dialogWindow.destroy();
+} else {
+  print('Adw.AlertDialog is not available in this libadwaita; dialog smoke test skipped.');
 }
 
 print('GEF GTK4/libadwaita and GSettings runtime smoke tests passed.');

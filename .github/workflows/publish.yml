@@ -41,7 +41,7 @@ jobs:
       - name: Verify npm version
         run: npm --version
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Build packages
         run: npm run build
       - name: Package GNOME Shell example

@@ -3,12 +3,14 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
-## Unreleased
+## 0.1.0-alpha.5 - 2026-12-16
 
 - Dependency injection in decorated components ([guide](docs/components.md#dependency-injection)): `@Component({ providers, deps })` registers component-scoped providers and resolves constructor arguments; `inject(token)` works in constructors and field initializers of components, class providers and factories. `defineGosWidget` accepts `providers`, and `inject(GOS_WIDGET_CONTEXT)` gives the widget context anywhere in a widget.
 - Real GNOME Shell 51 checks in CI for `bindShellMenu`, `addShellChrome`, `forEachShellMonitor`, the drag-and-drop helpers, `easeClutterActor`, `defineGosWidget` with the St UI registry and the Linux network and system readers; GTK4 smoke checks for `presentAdwAlertDialog` and GVariant settings (`a{si}`, `a{sa{si}}`).
 - `GefTabs` keeps `selectedIndex` within its labels: an index past the last tab is refused once labels are known, and the selection falls back to the last tab when labels shrink.
 - CI and publishing install dependencies with `npm ci`, so they test exactly what `package-lock.json` locks.
+- Fix: the `ShellDraggable` type no longer declares a `startDrag` method, which GNOME Shell 51 does not have (drags start through its own gesture); it exposes the source `actor` instead.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.5`.
 
 ## 0.1.0-alpha.4 - 2026-12-16
 

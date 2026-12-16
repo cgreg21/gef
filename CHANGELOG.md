@@ -10,6 +10,7 @@ pre-1.0 releases may introduce breaking changes between minor versions.
 - Linux system information readers (CPU, memory, network, disk, battery, GPU PCI IDs) and Cairo drawing helpers.
 - Fix: `createGioTextFileReader` read the GJS `load_contents_finish` result as `[contents]` instead of `[ok, contents, etag]`, so every read failed in GJS.
 - Fix: GefCard, GefSpinner, GefTabs and GefDialog referenced native widgets that the GTK and St render hosts did not map. GefTabs is now a row of buttons and GefDialog an inline panel on both platforms; the GTK host maps `GtkFrame` and `GtkSpinner`.
+- Fix: packaged extensions now embed `gnome-extension-framework/ui`; generated extensions failed to load in GNOME Shell with "Module not found".
 
 ## 0.1.0-alpha.1 - Published 2026-11-23
 

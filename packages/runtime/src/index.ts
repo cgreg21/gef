@@ -32,5 +32,7 @@ export * from './renderers/gtk/gtk-styles.js';
 export * from '../../shared/src/components/metadata.js';
 
 export * from './platform/gsettings.js';
+export * from './platform/adw-dialog.js';
+export * from './platform/gnome-shell.js';
 
 export * from './router/router.js';

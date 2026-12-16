@@ -43,7 +43,8 @@ export type LinuxNetworkInterfaceState =
 export interface LinuxNetworkInterfaceInfo {
   readonly name: string;
   readonly state: LinuxNetworkInterfaceState;
-  readonly hardwareAddress: string;
+  /** `null` when the interface has no link-layer address (WireGuard, tun/tap, some VPNs). */
+  readonly hardwareAddress: string | null;
   readonly receivedBytes: number;
   readonly receivedPackets: number;
   readonly receiveErrors: number;
@@ -101,28 +102,52 @@ function parseLinuxNetworkCounters(contents: string): LinuxNetworkCounters[] {
   });
 }
 
+export interface LinuxNetworkInfoReaderOptions {
+  /**
+   * Recognises the error raised when a sysfs file no longer exists. Interfaces that disappear between the
+   * `/proc/net/dev` read and their sysfs reads are skipped instead of failing the whole sample.
+   */
+  readonly isMissingFileError?: (error: unknown) => boolean;
+}
+
+/** Default detection of a missing file for Node.js (`ENOENT`) and GJS (`Gio.IOErrorEnum.NOT_FOUND`) errors. */
+export function isMissingSystemFileError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { code?: unknown; message?: unknown };
+  if (candidate.code === 'ENOENT') return true;
+  return typeof candidate.message === 'string' && /no such file or directory/i.test(candidate.message);
+}
+
 /** Reads Linux interface states and cumulative traffic counters from procfs/sysfs. */
-export function createLinuxNetworkInfoReader(readTextFile: ReadSystemTextFile): LinuxNetworkInfoReader {
+export function createLinuxNetworkInfoReader(
+  readTextFile: ReadSystemTextFile,
+  options: LinuxNetworkInfoReaderOptions = {},
+): LinuxNetworkInfoReader {
+  const isMissing = options.isMissingFileError ?? isMissingSystemFileError;
   return {
     async read() {
       const counters = parseLinuxNetworkCounters(await readTextFile('/proc/net/dev'));
-      const interfaces = await Promise.all(counters.map(async (networkInterface) => {
+      const interfaces = await Promise.all(counters.map(async (networkInterface): Promise<LinuxNetworkInterfaceInfo | undefined> => {
         const basePath = `/sys/class/net/${networkInterface.name}`;
-        const [stateContents, addressContents] = await Promise.all([
-          readTextFile(`${basePath}/operstate`),
-          readTextFile(`${basePath}/address`),
-        ]);
+        let stateContents: string;
+        let addressContents: string;
+        try {
+          [stateContents, addressContents] = await Promise.all([
+            readTextFile(`${basePath}/operstate`),
+            readTextFile(`${basePath}/address`),
+          ]);
+        } catch (error) {
+          if (isMissing(error)) return undefined;
+          throw error;
+        }
         const state = stateContents.trim();
         const hardwareAddress = addressContents.trim();
         if (!isLinuxNetworkInterfaceState(state)) {
           throw new Error(`Linux network interface "${networkInterface.name}" has an invalid operational state.`);
         }
-        if (!hardwareAddress) {
-          throw new Error(`Linux network interface "${networkInterface.name}" has an empty hardware address.`);
-        }
-        return { ...networkInterface, state, hardwareAddress };
+        return { ...networkInterface, state, hardwareAddress: hardwareAddress || null };
       }));
-      return { interfaces };
+      return { interfaces: interfaces.filter((entry): entry is LinuxNetworkInterfaceInfo => entry !== undefined) };
     },
   };
 }

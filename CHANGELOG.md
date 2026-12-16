@@ -11,6 +11,11 @@ pre-1.0 releases may introduce breaking changes between minor versions.
 - Fix: `createGioTextFileReader` read the GJS `load_contents_finish` result as `[contents]` instead of `[ok, contents, etag]`, so every read failed in GJS.
 - Fix: GefCard, GefSpinner, GefTabs and GefDialog referenced native widgets that the GTK and St render hosts did not map. GefTabs is now a row of buttons and GefDialog an inline panel on both platforms; the GTK host maps `GtkFrame` and `GtkSpinner`.
 - Fix: packaged extensions now embed `gnome-extension-framework/ui`; generated extensions failed to load in GNOME Shell with "Module not found".
+- GNOME Shell 51 integration helpers ([guide](docs/gnome-shell-integration.md)): `bindShellMenu` renders reactive popup menus (items, image items, switches, separators, submenus); `addShellChrome` and `forEachShellMonitor` place actors in the layout chrome with struts and rebuild per-monitor scopes on `monitors-changed`; `makeShellDraggable`, `registerShellDropTarget`, `addShellDragMonitor` and `attachShellDelegate` wrap the native `dnd.js` delegate protocol; `easeClutterActor` animates several properties with scoped cancellation.
+- `presentAdwAlertDialog` presents an `Adw.AlertDialog` from preferences and resolves with the chosen response.
+- `bindGSettingsVariant`, `bindGSettingsIntMap` (`a{si}`) and `bindGSettingsStringMap` (`a{ss}`) bind dictionary and other GVariant settings to reactive signals with structural equality.
+- Fix: the Linux network reader no longer fails the whole sample when an interface has no hardware address (WireGuard, tun/tap): `hardwareAddress` is `null`. Interfaces that disappear between the procfs and sysfs reads are skipped.
+- Fix: `animateClutterActor` removes underscore-named transitions (`translation_y`) by their dashed Clutter name.
 
 ## 0.1.0-alpha.1 - Published 2026-11-23
 

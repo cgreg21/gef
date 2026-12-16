@@ -75,4 +75,43 @@ describe('createLinuxNetworkInfoReader', () => {
 
     await expect(createLinuxNetworkInfoReader(readTextFile).read()).rejects.toThrow('invalid operational state');
   });
+
+  it('reports interfaces without a hardware address as null', async () => {
+    const readTextFile = async (path: string) => {
+      if (path === '/proc/net/dev') {
+        return `${procNetDev.split('\n').slice(0, 2).join('\n')}\n   wg0: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16`;
+      }
+      if (path.endsWith('/operstate')) return 'unknown\n';
+      return '\n';
+    };
+
+    const info = await createLinuxNetworkInfoReader(readTextFile).read();
+    expect(info.interfaces).toHaveLength(1);
+    expect(info.interfaces[0]).toMatchObject({ name: 'wg0', hardwareAddress: null });
+  });
+
+  it('skips interfaces that disappear between the procfs and sysfs reads', async () => {
+    const readTextFile = async (path: string) => {
+      if (path === '/proc/net/dev') return procNetDev;
+      if (path.includes('/lo/')) {
+        throw Object.assign(new Error('Error opening file /sys/class/net/lo/operstate: No such file or directory'), { code: 1 });
+      }
+      if (path.endsWith('/operstate')) return 'up\n';
+      return '02:00:00:00:00:01\n';
+    };
+
+    const info = await createLinuxNetworkInfoReader(readTextFile).read();
+    expect(info.interfaces.map((entry) => entry.name)).toEqual(['eth0']);
+  });
+
+  it('uses a custom missing-file predicate', async () => {
+    const readTextFile = async (path: string) => {
+      if (path === '/proc/net/dev') return procNetDev;
+      if (path.includes('/lo/')) throw new Error('gone');
+      return path.endsWith('/operstate') ? 'up' : '02:00:00:00:00:01';
+    };
+
+    const reader = createLinuxNetworkInfoReader(readTextFile, { isMissingFileError: (error) => (error as Error).message === 'gone' });
+    await expect(reader.read()).resolves.toMatchObject({ interfaces: [{ name: 'eth0' }] });
+  });
 });

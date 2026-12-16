@@ -36,3 +36,5 @@ export * from './platform/adw-dialog.js';
 export * from './platform/gnome-shell.js';
 
 export * from './router/router.js';
+export * from './widgets/gos-widget-manifest.js';
+export * from './widgets/gos-widget.js';

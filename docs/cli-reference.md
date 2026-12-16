@@ -80,7 +80,7 @@ gef styles src/theme.scss dist/theme.css
 This is an initial compatibility checker, not a complete validator for every
 St or GTK CSS property. Keep Shell and preferences styles separate.
 
-### `gef new <project-name> [directory] [--type application|extension] [--dry-run] [--force]`
+### `gef new <project-name> [directory] [--type application|extension|g-os-widget] [--dry-run] [--force]`
 
 Creates a project and a root `gef.json` workspace configuration. The default
 type is `extension`. Project names must start with a lowercase letter and may
@@ -101,6 +101,7 @@ files. Existing files are refused by default, including in a dry run. Combine
 gef new hello-world
 gef new hello-world ./extensions/hello-world
 gef new desktop-app --type application
+gef new my-clock --type g-os-widget
 ```
 
 The generated `gef.json` follows Angular's workspace idea: it has a
@@ -115,6 +116,11 @@ packaging script. Application projects include a GTK4/libadwaita starter,
 `node-gtk` dependency, TypeScript declarations and Node.js launch/bundle
 scripts. These are separate runtimes: Node-GTK application code does not run
 inside GNOME Shell, and GJS extension code does not run under Node.js.
+A `g-os-widget` project builds a JavaScript widget for the g-os desktop and Dock
+(GNOME Shell 51): `widget.json`, `src/widget.ts` exporting `create(context)`
+through `defineGosWidget`, a decorated component under `src/app/`, `widget.css`
+and `preview.svg`. Widget ids are limited to 64 characters. See
+[g-os widgets](g-os-widgets.md).
 
 ### `gef generate component <Name> [directory] [--dry-run] [--force]`
 
@@ -164,6 +170,10 @@ present. The generated GNOME Shell extension creates the EGO-compatible `<uuid>.
 - Windows: creates a ZIP with Node.js and the GTK DLLs and typelibs supplied by the Node-GTK Windows prebuilt.
 - macOS: creates an unsigned `.app` and `.dmg` using Homebrew GTK dependencies. Public distribution still requires Developer ID signing and notarization.
 
+A g-os widget project stages an importable folder in `dist-widget/<id>/`
+(manifest, compiled modules, CSS, preview, `assets/` and the embedded GEF
+runtime) and checks it against the g-os importer limits.
+
 Without a project config, the GEF repository
 fallback runs `npm run build` followed by `npm run package:example`.
 
@@ -201,6 +211,22 @@ gef ego-check dist/extension
 The command validates a staged directory; it does not create or inspect the
 ZIP archive itself. The packaging pipeline separately checks archive
 integrity, required files and development-only paths. A successful check prints file, JavaScript and warning totals; a failed check prints error and warning totals. File, JavaScript, warning and error counts use singular or plural wording as appropriate. It is not a guarantee of EGO approval.
+
+### `gef widget-check [g-os-widget-directory]`
+
+Validates a g-os widget project or a staged package (default: the current
+directory) with the rules of the g-os widget manager: `apiVersion`, id,
+`entry: "widget.js"`, safe relative paths for `preview` and `css`, surfaces,
+sizes, and configuration fields (types, `min`/`max`, `choices`, defaults, the
+128-field limit and the keys g-os reserves: `background-style`,
+`background-color`, `shadow`). The preview and CSS files must exist. A staged
+package (with `widget.js`) must also stay within 512 entries. Exit code 1
+lists every problem; exit code 2 means `widget.json` could not be read.
+
+```sh
+gef widget-check
+gef widget-check dist-widget/my-clock
+```
 
 ## Exit status
 

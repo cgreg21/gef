@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { parseGenerationOptions } from '../generation/options.js';
 import { executeGenerationPlan } from '../generation/plan.js';
 import type { CliIO } from '../index.js';
+import { createGosWidgetFiles } from '../generation/gos-widget.js';
 
 export async function runNew(
   [name, ...args]: readonly string[],
@@ -17,6 +18,10 @@ export async function runNew(
       return 2;
     }
     const { projectType = 'extension', dryRun, force } = options;
+    if (projectType === 'g-os-widget' && name.length > 64) {
+      io.stderr('A g-os widget id is limited to 64 characters.');
+      return 2;
+    }
     const directory = resolve(options.directory ?? name);
     const applicationId = `com.example.${name.replaceAll('-', '.')}`;
     const applicationTitle = name.split('-').map((part) => part[0]!.toUpperCase() + part.slice(1)).join('');
@@ -29,12 +34,12 @@ export async function runNew(
           projectType,
           root: '.',
           sourceRoot: 'src',
-          entryPoint: projectType === 'application' ? 'src/main.ts' : 'src/extension.ts',
+          entryPoint: projectType === 'application' ? 'src/main.ts' : projectType === 'g-os-widget' ? 'src/widget.ts' : 'src/extension.ts',
           outputPath: 'dist',
         },
       },
     }, null, 2) + '\n';
-    const files: Readonly<Record<string, string>> = projectType === 'extension' ? {
+    const files: Readonly<Record<string, string>> = projectType === 'g-os-widget' ? createGosWidgetFiles(name, applicationTitle, projectConfig) : projectType === 'extension' ? {
       'gef.json': projectConfig,
       'metadata.json': JSON.stringify({ uuid: `${name}@example.com`, name, description: `A GEF extension: ${name}`, 'shell-version': ['51'], version: 1 }, null, 2) + '\n',
       'src/extension.ts': [
@@ -121,7 +126,9 @@ export async function runNew(
         target: 'project files',
         dryRun,
         force,
-        directories: ['scripts', 'src', 'src/app', 'src/components', 'src/directives', 'src/pipes', 'src/services', 'src/models', 'src/assets', 'src/styles'],
+        directories: projectType === 'g-os-widget'
+          ? ['scripts', 'src', 'src/app', 'assets']
+          : ['scripts', 'src', 'src/app', 'src/components', 'src/directives', 'src/pipes', 'src/services', 'src/models', 'src/assets', 'src/styles'],
       });
     } catch (error) {
       io.stderr(`Unable to generate project: ${error instanceof Error ? error.message : String(error)}`);

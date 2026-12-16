@@ -143,9 +143,9 @@ describe('GEF CLI', () => {
     [['new', 'Invalid_Name'], 'Project name'],
     [['new', 'demo--app'], 'Project name'],
     [['new', 'demo-'], 'Project name'],
-    [['new', 'demo', '--type'], '--type expects application or extension'],
-    [['new', 'demo', '--type', 'desktop'], '--type expects application or extension'],
-    [['new', 'demo', '--type', '--force'], '--type expects application or extension'],
+    [['new', 'demo', '--type'], '--type expects application, extension or g-os-widget'],
+    [['new', 'demo', '--type', 'desktop'], '--type expects application, extension or g-os-widget'],
+    [['new', 'demo', '--type', '--force'], '--type expects application, extension or g-os-widget'],
     [['new', 'demo', '--type', 'application', '--type', 'extension'], 'Duplicate option: --type'],
     [['generate', 'pipe', 'Truncate', '--type', 'application'], 'Unexpected argument: --type'],
     ...[['new', 'demo'], ['generate', 'service', 'User']].flatMap((command) => [

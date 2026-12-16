@@ -47,8 +47,8 @@ export function validateWorkspaceConfig(source: string): string | undefined {
       return `gef.json project "${name}" must be an object.`;
     }
     const entry = project as Record<string, unknown>;
-    if (entry.projectType !== 'application' && entry.projectType !== 'extension') {
-      return `gef.json project "${name}" projectType must be "application" or "extension".`;
+    if (entry.projectType !== 'application' && entry.projectType !== 'extension' && entry.projectType !== 'g-os-widget') {
+      return `gef.json project "${name}" projectType must be "application", "extension" or "g-os-widget".`;
     }
     for (const field of ['root', 'sourceRoot', 'entryPoint', 'outputPath'] as const) {
       const path = entry[field];

@@ -51,6 +51,7 @@
     "dist",
     "scripts/package-appimage.mjs",
     "scripts/package-shell.mjs",
+    "scripts/package-gos-widget.mjs",
     "scripts/package-app.mjs",
     "scripts/package-windows.mjs",
     "scripts/package-macos.mjs"
@@ -75,6 +76,7 @@
     "./scripts/package-app.mjs": "./scripts/package-app.mjs",
     "./scripts/package-appimage.mjs": "./scripts/package-appimage.mjs",
     "./scripts/package-shell.mjs": "./scripts/package-shell.mjs",
+    "./scripts/package-gos-widget.mjs": "./scripts/package-gos-widget.mjs",
     "./scripts/package-windows.mjs": "./scripts/package-windows.mjs",
     "./scripts/package-macos.mjs": "./scripts/package-macos.mjs"
   },

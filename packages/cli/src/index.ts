@@ -11,6 +11,7 @@ import { runDoctor } from './commands/doctor.js';
 import { runStyles } from './commands/styles.js';
 import { runWorkspaceCommand } from './commands/workspace.js';
 import { runEgoCheck } from './commands/ego-check.js';
+import { runWidgetCheck } from './commands/widget-check.js';
 import { runTemplateCommand } from './commands/template.js';
 import { runCompileTypeScript } from './commands/compile-ts.js';
 import { runCompileNative } from './commands/compile-native.js';
@@ -74,6 +75,7 @@ Usage:
   gef watch
   gef doctor
   gef ego-check <staged-extension-directory>
+  gef widget-check [g-os-widget-directory]
   gef --help
 
 Commands:
@@ -82,7 +84,7 @@ Commands:
   compile-ts Compile a TypeScript project and report type diagnostics.
   compile-native Compile a static GTK4 view to a Rust-backed native executable (experimental).
   styles     Compile SCSS and validate GNOME theme CSS compatibility.
-  new        Create a Node-GTK application or GNOME Shell extension project.
+  new        Create a Node-GTK application, GNOME Shell extension or g-os widget project.
   generate   Generate a component, directive, service or pipe.
   build      Build the current project.
   test       Run the current project test suite.
@@ -90,6 +92,7 @@ Commands:
   watch      Rebuild and restage examples when source files change.
   doctor     Check Node.js, Sass and native GNOME prerequisites.
   ego-check  Validate a staged extension against basic EGO requirements.
+  widget-check Validate a g-os widget project or staged package (widget.json and files).
 
 Generated render modules receive the runtime and native renderer from the extension.`;
 
@@ -101,6 +104,7 @@ export async function runCli(args: readonly string[] = process.argv.slice(2), io
   }
 
   if (command === 'ego-check') return runEgoCheck(inputArg, io);
+  if (command === 'widget-check') return runWidgetCheck(inputArg, io);
   if (command === 'doctor') return runDoctor(io);
 
   if (command === 'build' || command === 'test' || command === 'package' || command === 'watch') {

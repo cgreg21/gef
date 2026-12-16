@@ -3,6 +3,7 @@ import { Component, Input } from '../../../shared/src/components/metadata.js';
 import type { GtplRenderFunction } from '../rendering/gtpl-runtime.js';
 import type { StActor, StNamespace } from '../renderers/gnome-shell/st-render-host.js';
 import { ComponentRegistry } from '../components/component-registry.js';
+import { inject } from '../di/injector.js';
 import { GOS_WIDGET_CONTEXT, defineGosWidget, type GosWidgetApi, type GosWidgetContext, type GosWidgetRawContext } from './gos-widget.js';
 
 class FakeActor implements StActor {
@@ -169,6 +170,29 @@ describe('defineGosWidget', () => {
     });
     create(rawContext(api));
     expect(resolved?.instance.id).toBe('clock:0');
+  });
+
+  it('injects the context and widget services into components', () => {
+    const api = createApi();
+    class Formatter {
+      readonly context = inject(GOS_WIDGET_CONTEXT);
+      describe() { return `${this.context.target}:${this.context.instance.id}`; }
+    }
+    @Component({ selector: 'service-widget', template: '<StLabel />', deps: [Formatter] })
+    class ServiceWidget {
+      readonly context = inject(GOS_WIDGET_CONTEXT);
+      constructor(readonly formatter: Formatter) {}
+    }
+    let instance: ServiceWidget | undefined;
+    const create = defineGosWidget({
+      component: ServiceWidget,
+      render: (widget, runtime) => { instance = widget; return runtime.element('StLabel', { text: widget.formatter.describe() }, undefined); },
+      St,
+      providers: [{ provide: Formatter, useClass: Formatter }],
+    });
+    const result = create(rawContext(api));
+    expect((result.actor as FakeActor).properties.text).toBe('desktop:clock:0');
+    expect(instance?.context.instance.id).toBe('clock:0');
   });
 
   it('rejects a call without the g-os context', () => {

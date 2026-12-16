@@ -19,6 +19,38 @@ export type Provider<T = unknown> =
   | (ProviderOptions<T> & { readonly useFactory: (...dependencies: unknown[]) => T })
   | (ProviderOptions<T> & { readonly useClass: Constructor<T> });
 
+let currentInjector: Injector | undefined;
+
+/**
+ * Runs `create` with `injector` as the current injection context, so `inject()` works in the constructor and
+ * field initializers of the object being created.
+ */
+export function runInInjectionContext<T>(injector: Injector, create: () => T): T {
+  const previous = currentInjector;
+  currentInjector = injector;
+  try {
+    return create();
+  } finally {
+    currentInjector = previous;
+  }
+}
+
+/**
+ * Resolves a service while GEF creates a component or a class provider, from a constructor or a field
+ * initializer: `readonly settings = inject(SETTINGS);`. Calling it later (in a method or callback) throws.
+ */
+export function inject<T>(token: Token<T>): T {
+  if (!currentInjector) {
+    throw new Error('inject() can only be called while GEF creates a component or service (constructor or field initializer).');
+  }
+  return currentInjector.get(token);
+}
+
+/** Creates `type` with its dependencies resolved from `injector`, inside an injection context. */
+export function createInjectable<T>(type: Constructor<T>, injector: Injector, deps: readonly Token[] = []): T {
+  return runInInjectionContext(injector, () => new type(...deps.map((token) => injector.get(token))));
+}
+
 function tokenName(token: Token): string {
   return token instanceof InjectionToken ? token.description : token.name || 'anonymous class';
 }
@@ -101,8 +133,10 @@ export class Injector {
 
   private create(provider: Provider): unknown {
     if ('useValue' in provider) return provider.useValue;
-    const dependencies = (provider.deps ?? []).map((token) => this.get(token));
-    if ('useFactory' in provider) return provider.useFactory(...dependencies);
-    return new provider.useClass(...dependencies);
+    return runInInjectionContext(this, () => {
+      const dependencies = (provider.deps ?? []).map((token) => this.get(token));
+      if ('useFactory' in provider) return provider.useFactory(...dependencies);
+      return new provider.useClass(...dependencies);
+    });
   }
 }

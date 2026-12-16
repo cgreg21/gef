@@ -1,4 +1,4 @@
-import { Injector, type Provider } from '../di/injector.js';
+import { Injector, createInjectable, type Provider, type Token } from '../di/injector.js';
 import { mountGtplTemplate, type GtplRenderFunction, type GtplRenderHost, type GtplRenderView } from '../rendering/gtpl-runtime.js';
 import { ResourceScope } from '../resources/resource-scope.js';
 import type { PipeRegistry } from '../pipes/pipe-registry.js';
@@ -128,7 +128,7 @@ export function mountComponent<Instance, Node>(
 
 /** Mounts a decorated component without repeating its @Component metadata. */
 export function mountDecoratedComponent<Instance, Node>(
-  type: new () => Instance,
+  type: new (...dependencies: any[]) => Instance,
   render: GtplRenderFunction<Instance, Node>,
   parentInjector: Injector,
   host: GtplRenderHost<Node>,
@@ -142,7 +142,8 @@ export function mountDecoratedComponent<Instance, Node>(
     outputs: metadata.outputBindings,
     hostBindings: metadata.hostBindings,
     ...options,
-    create: () => new type(),
+    providers: [...(metadata.providers as readonly Provider[]), ...(options.providers ?? [])],
+    create: (injector) => createInjectable(type, injector, metadata.deps as readonly Token[]),
     render,
   }, parentInjector, host, inputs);
 }

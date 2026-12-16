@@ -3,6 +3,13 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## Unreleased
+
+- Dependency injection in decorated components ([guide](docs/components.md#dependency-injection)): `@Component({ providers, deps })` registers component-scoped providers and resolves constructor arguments; `inject(token)` works in constructors and field initializers of components, class providers and factories. `defineGosWidget` accepts `providers`, and `inject(GOS_WIDGET_CONTEXT)` gives the widget context anywhere in a widget.
+- Real GNOME Shell 51 checks in CI for `bindShellMenu`, `addShellChrome`, `forEachShellMonitor`, the drag-and-drop helpers, `easeClutterActor`, `defineGosWidget` with the St UI registry and the Linux network and system readers; GTK4 smoke checks for `presentAdwAlertDialog` and GVariant settings (`a{si}`, `a{sa{si}}`).
+- `GefTabs` keeps `selectedIndex` within its labels: an index past the last tab is refused once labels are known, and the selection falls back to the last tab when labels shrink.
+- CI and publishing install dependencies with `npm ci`, so they test exactly what `package-lock.json` locks.
+
 ## 0.1.0-alpha.4 - 2026-12-16
 
 - g-os widget project type ([guide](docs/g-os-widgets.md)): `gef new <name> --type g-os-widget` scaffolds a g-os JavaScript widget (`widget.json`, `src/widget.ts`, a decorated component, `widget.css`, `preview.svg`); `defineGosWidget` turns a GEF component into the g-os `create(context)` contract with a typed `GosWidgetContext` (configuration, persistent `state` signal, `tick`, surface and the typed g-os `api`); `validateGosWidgetManifest` and `gef widget-check` apply the g-os widget manager rules; `packageGosWidget` stages an importable `dist-widget/<id>/` folder with the embedded runtime.

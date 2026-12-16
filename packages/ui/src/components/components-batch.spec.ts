@@ -193,4 +193,18 @@ describe('new GEF UI components', () => {
     const tabs = new GefTabs();
     expect(() => { tabs.selectedIndex = -1; }).toThrow('GefTabs selectedIndex');
   });
+
+  it('keeps the GefTabs selection within its labels', () => {
+    const tabs = new GefTabs();
+    tabs.selectedIndex = 4;
+    expect(tabs.selectedIndex).toBe(4);
+    tabs.labels = ['A', 'B', 'C'];
+    expect(tabs.selectedIndex).toBe(2);
+    expect(() => { tabs.selectedIndex = 3; }).toThrow('out of range for 3 tabs');
+    tabs.selectedIndex = 1;
+    tabs.labels = ['A'];
+    expect(tabs.selectedIndex).toBe(0);
+    tabs.labels = ['A', 'B'];
+    expect(tabs.selectedIndex).toBe(1);
+  });
 });

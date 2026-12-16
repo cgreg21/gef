@@ -3,10 +3,11 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
-## Unreleased
+## 0.1.0-alpha.4 - 2026-12-16
 
 - g-os widget project type ([guide](docs/g-os-widgets.md)): `gef new <name> --type g-os-widget` scaffolds a g-os JavaScript widget (`widget.json`, `src/widget.ts`, a decorated component, `widget.css`, `preview.svg`); `defineGosWidget` turns a GEF component into the g-os `create(context)` contract with a typed `GosWidgetContext` (configuration, persistent `state` signal, `tick`, surface and the typed g-os `api`); `validateGosWidgetManifest` and `gef widget-check` apply the g-os widget manager rules; `packageGosWidget` stages an importable `dist-widget/<id>/` folder with the embedded runtime.
 - `scripts/package-shell.mjs` exports `copyCompiledOutput` and `embedFramework`, shared by the extension and widget packagers.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.4`.
 
 ## 0.1.0-alpha.3 - 2026-12-16
 

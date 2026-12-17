@@ -38,6 +38,8 @@ jobs:
         run: npm run build
       - name: Measure runtime and GTPL baselines
         run: node scripts/benchmark-runtime.mjs
+      - name: Measure reactivity memory and CPU
+        run: node --expose-gc scripts/benchmark-reactivity.mjs
       - name: Check benchmark script syntax
         run: node --check scripts/benchmark-runtime.mjs
       - name: Validate platform packager syntax

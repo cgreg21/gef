@@ -15,6 +15,7 @@ Il décrit ce qui a été aligné et ce qui reste à faire.
 | Portée des composants enfants | `imports: [Child, Pipe, Directive]` du composant standalone | Registre global par sélecteur (`createStUiRegistry()`), fonctions de rendu des enfants écrites à la main | `imports: [...]` sur `@Component` ; le runtime construit la portée à partir des imports (le registre global reste accepté) |
 | Validation des templates | Erreurs de template = erreurs de build (sélecteurs, inputs/outputs) | Vérifiées seulement par `gef compile` sur un fichier isolé | Vérifiées pendant `gef build` avec le contrat de tous les composants du projet ; une erreur bloque l'émission |
 | Cycle de vie | `ngOnInit`, `ngOnDestroy` | `onInit`, `onDestroy` | Les deux formes sont appelées |
+| Réactivité | Signaux appelables, `computed` paresseux, `effect`, `input()`/`model()`/`output()`, `linkedSignal` | Signaux `get()`/`set()`, `computed` recalculé à chaque écriture, `@Input` non réactifs dans le template enfant | Alignée sur Angular, voir [réactivité](reactivity.md) |
 | DI | `inject()` ou types du constructeur | `inject()` ou `deps: [...]` explicite (pas de métadonnées de réflexion) | Inchangé (voir phase 3) |
 | Structure du projet | `angular.json`, `tsconfig.app.json`, `src/main.ts`, `src/app/app.ts|html|css`, `app.config.ts`, `app.routes.ts` | `gef.json`, `src/extension.ts` ou `src/main.ts`, `src/app/app.component.ts|gtpl`, `app.config.ts` | Idem, sans fichiers `*.view.js` ; `gef.json` accepte `tsConfig`, `styles`, `assets` comme les options du builder Angular |
 

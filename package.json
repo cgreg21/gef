@@ -1,6 +1,6 @@
 {
   "name": "gnome-extension-framework",
-  "version": "0.1.0-alpha.7",
+  "version": "0.1.0-alpha.8",
   "private": false,
   "description": "A TypeScript framework and native UI component library for GNOME Shell 51 and GTK4.",
   "type": "module",
@@ -30,7 +30,8 @@
     "lint": "eslint .",
     "test:kitchen-sink": "npm run build:kitchen-sink && node --import node-gtk/register tests/node-gtk/kitchen-sink-smoke.mjs",
     "test:gnome:generated": "npm run build && npm run test:packed -- extension",
-    "benchmark": "npm run build && node scripts/benchmark-runtime.mjs"
+    "benchmark": "npm run build && node scripts/benchmark-runtime.mjs",
+    "benchmark:reactivity": "npm run build && node --expose-gc scripts/benchmark-reactivity.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

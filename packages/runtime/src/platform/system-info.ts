@@ -1,5 +1,6 @@
 import { ResourceScope } from '../resources/resource-scope.js';
 import type { GjsScheduler } from './gjs.js';
+import { effect } from '../reactivity/signal.js';
 
 export interface LinuxCpuInfo {
   /** CPU busy percentage since the previous sample; null for the first sample. */
@@ -27,6 +28,12 @@ export interface LinuxSystemInfoWatchOptions {
   readonly intervalMilliseconds: number;
   readonly onInfo: (info: LinuxSystemInfo) => void;
   readonly onError: (error: unknown) => void;
+  /**
+   * Polls only while this returns true, for example `gtkWidgetMapped(widget)` or
+   * `clutterActorMapped(actor)`: a closed menu or a hidden widget then costs no CPU.
+   * Reading resumes at once when it becomes true again.
+   */
+  readonly active?: () => boolean;
 }
 
 export type ReadSystemTextFile = (path: string) => Promise<string>;
@@ -315,14 +322,26 @@ export function watchLinuxSystemInfo(
       inFlight = false;
     }
   };
-  const cancelInterval = scheduler.interval(options.intervalMilliseconds, () => { void sample(); });
+  let cancelInterval: (() => void) | undefined;
+  const start = (): void => {
+    if (cancelInterval) return;
+    cancelInterval = scheduler.interval(options.intervalMilliseconds, () => { void sample(); });
+    void sample();
+  };
+  const pause = (): void => {
+    cancelInterval?.();
+    cancelInterval = undefined;
+  };
+  const isActive = options.active;
+  const stopFollowing = isActive ? effect(() => { if (isActive()) start(); else pause(); }) : undefined;
+  if (!isActive) start();
   const stop = () => {
     if (!active) return;
     active = false;
-    cancelInterval();
+    stopFollowing?.();
+    pause();
   };
   scope?.add(stop);
-  void sample();
   return stop;
 }
 

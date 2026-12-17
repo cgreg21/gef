@@ -92,8 +92,36 @@ function collectBindings(
       if (!call || decoratorName(call) !== kind) continue;
       bindings.push(stringValue(call.arguments[0]) ?? name);
     }
+    bindings.push(...signalBindings(member, name, kind));
   }
   return bindings;
+}
+
+/**
+ * Bindings declared without decorators, as in Angular: `label = input('')`,
+ * `id = input.required<string>()`, `value = model(0)` (an input and a `valueChange`
+ * output) and `closed = output<string>()`. An `alias` option renames the binding.
+ */
+function signalBindings(member: ts.PropertyDeclaration, name: string, kind: 'Input' | 'Output'): string[] {
+  const call = member.initializer && ts.isCallExpression(member.initializer) ? member.initializer : undefined;
+  if (!call) return [];
+  let callee = call.expression;
+  let required = false;
+  if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'required') {
+    callee = callee.expression;
+    required = true;
+  }
+  if (!ts.isIdentifier(callee)) return [];
+  const factory = callee.text;
+  const optionsArgument = factory === 'output' || required ? call.arguments[0] : call.arguments[1];
+  const alias = optionsArgument && ts.isObjectLiteralExpression(optionsArgument)
+    ? stringValue(propertyValue(optionsArgument, 'alias'))
+    : undefined;
+  const publicName = alias ?? name;
+  if (factory === 'input') return kind === 'Input' ? [publicName] : [];
+  if (factory === 'model') return kind === 'Input' ? [publicName] : [`${publicName}Change`];
+  if (factory === 'output' && !required) return kind === 'Output' ? [publicName] : [];
+  return [];
 }
 
 /** Reads the static @Component descriptor of one class declaration, or undefined when it is not a component. */

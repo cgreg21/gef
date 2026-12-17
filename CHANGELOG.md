@@ -3,7 +3,7 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
-## Unreleased
+## 0.1.0-alpha.8 - 2026-12-17
 
 Reactivity aligned on Angular signals, with lower memory and CPU use ([guide](docs/reactivity.md)):
 
@@ -20,6 +20,7 @@ Reactivity aligned on Angular signals, with lower memory and CPU use ([guide](do
 - Components and directives are created outside the enclosing block's tracking context, as in Angular: signals read by a constructor, an input setter or `onInit` no longer make the parent `@if`/`@for` re-render.
 - More than 100,000 effect runs in one update throw an "infinite loop" error instead of hanging or running out of memory.
 - Lower memory per signal (362 → 235 bytes) and per computed (907 → 384 bytes); a binding reading 100 computed values runs once per write instead of 100 times. `npm run benchmark:reactivity` measures it.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.8`.
 
 ## 0.1.0-alpha.7 - 2026-12-17
 

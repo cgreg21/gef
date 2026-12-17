@@ -366,7 +366,7 @@ function emitGtplTemplateInternal(
     ${node.aliases.map((alias) => `const ${alias.name} = ${alias.context};`).join(' ')}
     return ${track};
   },
-  () => ${empty}
+  () => ${empty}${node.virtual ? ',\n  { virtual: true }' : ''}
 )`;
   };
 

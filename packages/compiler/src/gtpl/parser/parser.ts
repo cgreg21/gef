@@ -651,6 +651,7 @@ class GtplParser {
     let track = '';
     let trackOffset = headerStart;
     const aliases: ForContextAlias[] = [];
+    let virtual = false;
     let sawTrack = false;
     for (const segment of segments.slice(1)) {
       const value = segment.value.trim();
@@ -685,7 +686,11 @@ class GtplParser {
         }
         continue;
       }
-      this.reportForHeaderSegment('GTPL3012', 'Unsupported @for header segment; expected "track expression" or "let alias = $index".', headerContent.start, segment);
+      if (value === 'virtual') {
+        virtual = true;
+        continue;
+      }
+      this.reportForHeaderSegment('GTPL3012', 'Unsupported @for header segment; expected "track expression", "let alias = $index" or "virtual".', headerContent.start, segment);
     }
     if (!sawTrack) this.report('GTPL3002', '@for requires a track expression.', headerStart, this.offset);
     const parsedTrack = parseGtplExpression(track);
@@ -710,7 +715,7 @@ class GtplParser {
       blockEnd = this.offset;
       this.skipWhitespace();
     }
-    return { kind: 'for-block', item, collection, track, aliases, children, empty,
+    return { kind: 'for-block', item, collection, track, aliases, children, empty, ...(virtual ? { virtual } : {}),
       ...(parsedCollection.expression ? { parsedCollection: parsedCollection.expression, collectionSpan: this.span(collectionOffset, collectionOffset + collection.length) } : {}),
       ...(parsedTrack.expression ? { parsedTrack: parsedTrack.expression, trackSpan: this.span(trackOffset, trackOffset + track.length) } : {}),
       span: this.span(start, blockEnd) };

@@ -111,6 +111,10 @@ export interface GtkNamespace {
   readonly PasswordEntry?: GtkWidgetConstructor;
   readonly SearchEntry?: GtkWidgetConstructor;
   readonly Scale?: GtkWidgetConstructor;
+  /** Used by `@for (...; virtual)`. */
+  readonly ListView?: GtkWidgetConstructor;
+  readonly NoSelection?: GtkWidgetConstructor;
+  readonly SignalListItemFactory?: GtkWidgetConstructor;
 }
 
 export interface AdwNamespace {
@@ -243,6 +247,12 @@ function setProperty(actor: GtkActor, property: string, value: unknown, api: 'gj
   } else {
     (actor as unknown as Record<string, unknown>)[propertyName(property, api)] = value;
   }
+}
+
+/** Same key and same item value: the bound row can stay as it is. */
+function sameRow(previous: GtplRepeatItem<unknown>, next: GtplRepeatItem<unknown>): boolean {
+  return Object.is(previous.key, next.key) && Object.is(previous.value, next.value)
+    && previous.index === next.index;
 }
 
 function connectSignal(
@@ -947,6 +957,82 @@ export function createGtkRenderHost(
         return box;
       } catch (error) {
         disposeWidget(box);
+        throw error;
+      }
+    },
+    virtualRepeat(state: GtplBinding<GtplRepeatState<GtkActor>>) {
+      if (!Gtk.ListView || !Gtk.NoSelection || !Gtk.SignalListItemFactory || !Gtk.StringList) {
+        throw new Error('@for (...; virtual) requires Gtk.ListView, Gtk.NoSelection, Gtk.SignalListItemFactory and Gtk.StringList.');
+      }
+      const call = (target: unknown, name: string, ...args: unknown[]): unknown => {
+        const object = target as Record<string, (...values: unknown[]) => unknown>;
+        const method = object[name] ?? object[name.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase())];
+        if (typeof method !== 'function') throw new Error(`GTK object has no ${name}() method.`);
+        return method.apply(target, args);
+      };
+      const scrolled = new Gtk.ScrolledWindow({ vexpand: true, hexpand: true });
+      const scope = new ResourceScope();
+      own(scrolled, scope);
+      children.set(scrolled, []);
+      const model = Gtk.StringList.new([]);
+      const factory = new Gtk.SignalListItemFactory();
+      const list = new Gtk.ListView({ model: new Gtk.NoSelection({ model }), factory });
+      let items: readonly GtplRepeatItem<GtkActor>[] = [];
+      let empty: GtkActor | undefined;
+      const rows = new Map<unknown, GtkActor>();
+      // Rows are created when GTK shows a list item and destroyed when it scrolls away.
+      const unbind = (listItem: unknown): void => {
+        const row = rows.get(listItem);
+        if (!row) return;
+        rows.delete(listItem);
+        call(listItem, 'set_child', null);
+        disposeWidget(row, false);
+      };
+      const bind = (listItem: unknown): void => {
+        unbind(listItem);
+        const item = items[call(listItem, 'get_position') as number];
+        const row = item?.render?.() ?? item?.node;
+        if (!row) return;
+        rows.set(listItem, row);
+        call(listItem, 'set_child', row);
+      };
+      scope.add(connectSignal(factory, 'bind', (_factory, listItem) => bind(listItem)));
+      scope.add(connectSignal(factory, 'unbind', (_factory, listItem) => unbind(listItem)));
+      scope.add(() => { for (const listItem of [...rows.keys()]) unbind(listItem); });
+      scope.add(() => { if (empty) disposeWidget(empty, false); });
+      call(scrolled, 'set_child', list);
+      let showingList = true;
+      try {
+        scope.add(effect(() => {
+          const next = state.get();
+          // Splice only the changed middle range: GTK rebinds just the visible rows in it.
+          let prefix = 0;
+          const max = Math.min(items.length, next.items.length);
+          while (prefix < max && sameRow(items[prefix]!, next.items[prefix]!)) prefix++;
+          let suffix = 0;
+          while (suffix < max - prefix
+            && sameRow(items[items.length - 1 - suffix]!, next.items[next.items.length - 1 - suffix]!)) suffix++;
+          const removed = items.length - prefix - suffix;
+          const added = next.items.length - prefix - suffix;
+          items = next.items;
+          if (removed > 0 || added > 0) call(model, 'splice', prefix, removed, new Array<string>(added).fill(''));
+          const wantList = next.items.length > 0 || !next.empty;
+          if (!wantList && next.empty !== empty) {
+            if (empty) disposeWidget(empty, false);
+            empty = next.empty;
+          }
+          if (wantList !== showingList || (!wantList && next.empty)) {
+            call(scrolled, 'set_child', wantList ? list : empty ?? null);
+            showingList = wantList;
+          }
+          if (wantList && empty) {
+            disposeWidget(empty, false);
+            empty = undefined;
+          }
+        }));
+        return scrolled;
+      } catch (error) {
+        disposeWidget(scrolled);
         throw error;
       }
     },

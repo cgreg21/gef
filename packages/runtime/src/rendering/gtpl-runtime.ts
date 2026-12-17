@@ -45,6 +45,11 @@ export interface GtplRenderHost<Node> {
   text(value: string | GtplBinding<string>): Node;
   fragment(children: readonly Node[]): Node;
   repeat(state: GtplBinding<GtplRepeatState<Node>>): Node;
+  /**
+   * Optional virtualized list for `@for (...; virtual)`: creates rows with `render()` only
+   * while they are visible and destroys them when they scroll away. Hosts without it use `repeat`.
+   */
+  virtualRepeat?(state: GtplBinding<GtplRepeatState<Node>>): Node;
   conditional<T>(condition: GtplBinding<T>, render: (value: T) => Node, fallback: () => Node): Node;
   switch(value: GtplBinding<unknown>, cases: readonly GtplSwitchCase<Node>[], renderDefault?: (() => Node) | undefined): Node;
 }
@@ -78,6 +83,7 @@ export interface GtplRenderRuntime<Node> {
     renderItem: (item: T, index: number, count: number, registerUpdate: (update: (item: T, index: number, count: number) => void) => void) => Node,
     trackBy: (item: T, index: number, count: number) => unknown,
     renderEmpty: () => Node,
+    options?: GtplForOptions,
   ): Node;
   switch(
     value: unknown | GtplBinding<unknown>,
@@ -86,6 +92,11 @@ export interface GtplRenderRuntime<Node> {
   ): Node;
   /** `@defer`: renders the placeholder, then the content once the trigger fires. */
   defer(trigger: GtplDeferTrigger, render: () => Node, placeholder?: () => Node): Node;
+}
+
+export interface GtplForOptions {
+  /** Create only the visible rows, when the renderer supports it (GTK). */
+  readonly virtual?: boolean;
 }
 
 /** When a `@defer` block creates its content. `idle` (the default) waits for the next turn of the main loop. */
@@ -282,10 +293,11 @@ export function createGtplRenderRuntime<Node>(
         renderFallback,
       ));
     },
-    for: (collection, renderItem, trackBy, renderEmpty) => {
+    for: (collection, renderItem, trackBy, renderEmpty, options) => {
       const contexts = captureContexts();
       const getCollection = isGtplBinding(collection) ? collection.get : () => collection;
-      return track(host.repeat(bind(() => {
+      const repeat = options?.virtual && host.virtualRepeat ? host.virtualRepeat.bind(host) : host.repeat.bind(host);
+      return track(repeat(bind(() => {
         const values = Array.from(withContexts(contexts, getCollection) ?? []);
         const count = values.length;
         const keys = new Set<unknown>();

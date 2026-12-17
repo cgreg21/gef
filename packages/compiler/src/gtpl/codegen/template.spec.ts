@@ -366,3 +366,14 @@ describe('@defer', () => {
     expect(parsed.diagnostics.map((item) => item.code)).toContain('GTPL3301');
   });
 });
+
+describe('@for virtual', () => {
+  it('passes the virtual option to the runtime', () => {
+    const parsed = parseGtpl('@for (item of items; track item.id; virtual) { <GtkLabel [label]="item.name" /> }');
+    expect(parsed.diagnostics).toEqual([]);
+    const output = compact(emitGtplTemplate(lowerGtplStructuralDirectives(parsed.nodes).nodes, { componentMembers: ['items'] }));
+    expect(output).toContain('{ virtual: true }');
+    const plain = compact(emitGtplTemplate(parseGtpl('@for (item of items; track item.id) { <GtkLabel /> }').nodes, { componentMembers: ['items'] }));
+    expect(plain).not.toContain('virtual');
+  });
+});

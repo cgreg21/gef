@@ -77,6 +77,8 @@ export interface ForBlockNode {
   readonly parsedTrack?: ExpressionNode;
   readonly trackSpan?: SourceSpan;
   readonly aliases: readonly ForContextAlias[];
+  /** `@for (...; virtual)`: only the visible rows exist (GTK `GtkListView`). */
+  readonly virtual?: boolean;
   readonly empty: readonly GtplNode[];
   readonly children: readonly GtplNode[];
   readonly span: SourceSpan;

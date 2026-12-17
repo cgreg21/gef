@@ -108,6 +108,19 @@ mesure le cœur réactif. Mesures sur Node 22, avant (0.1.0-alpha.7) et après c
 | 1000 bindings, 20 mises à jour chacun | 3,1 ms | 2,3 ms |
 | `@if (count > 0)` + `@switch` sur un compteur : branches reconstruites pour 1000 écritures | 2000 | 0 |
 
+Avec de vrais widgets GTK (`scripts/benchmark-gtk-list.mjs`, liste `@for` de 1000 lignes
+contenant chacune un `@if`, via Node-GTK) :
+
+| Mesure | Avant | Après |
+| --- | --- | --- |
+| Ajouter une ligne | 23,8 ms | 3,1 ms |
+| Basculer une ligne | 0,83 ms | 0,84 ms |
+| Montage | 116 ms | 119 ms |
+| Tas JavaScript après montage | 7,4 Mo | 8,1 Mo |
+
+Le gain sur l'ajout vient des `@if` qui ne se reconstruisent plus ; il coûte environ
+0,7 Ko de mémoire par bloc `@if` (le calcul mémorisé de la condition).
+
 Un bloc `@if` ou `@switch` ne reconstruit ses widgets que lorsque la branche choisie change
 (avec `@if (x; as alias)`, aussi quand la valeur change). Avant, chaque changement d'une
 valeur lue par la condition détruisait et recréait la branche. Les labels ne rappellent pas

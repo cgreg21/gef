@@ -5,7 +5,7 @@ import { mountDirective } from '../directives/directive-ref.js';
 import { DirectiveRegistry } from '../directives/directive-registry.js';
 import { mountComponent } from '../components/component-ref.js';
 import { ComponentRegistry } from '../components/component-registry.js';
-import { batch, computed, isSignal, signal, type Signal } from '../reactivity/signal.js';
+import { batch, isSignal, memo, signal, type Signal } from '../reactivity/signal.js';
 import type { Router } from '../router/router.js';
 
 export interface GtplRepeatItem<Node> {
@@ -234,7 +234,7 @@ export function createGtplRenderRuntime<Node>(
       if (!isGtplBinding(condition)) return condition ? renderBranch(condition) : renderFallback();
       // Re-render only when the branch changes: `@if (count() > 0)` keeps its widgets while
       // count goes from 1 to 2. With `as alias`, the branch also re-renders for a new value.
-      const selected = computed(() => {
+      const selected = memo(() => {
         const value = condition.get();
         return render.length === 0 ? Boolean(value) : value;
       });
@@ -312,7 +312,7 @@ export function createGtplRenderRuntime<Node>(
       if (!isGtplBinding(value)) return render(value);
       // The host sees the index of the selected case: a new value that selects the same case
       // keeps the rendered widgets instead of rebuilding them.
-      const selectedCase = computed(() => {
+      const selectedCase = memo(() => {
         const current = value.get();
         return scopedCases.findIndex((branch) => branch.values.some((candidate) => Object.is(candidate, current)));
       });

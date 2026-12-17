@@ -519,6 +519,15 @@ export class ComputedSignal<T> {
 Object.setPrototypeOf(ComputedSignal.prototype, Function.prototype);
 Object.defineProperty(ComputedSignal.prototype, SIGNAL, { value: true });
 
+/**
+ * @internal A memoized derived value as a plain getter, without the callable signal object:
+ * used by the template runtime for every `@if` and `@switch`, where it saves memory per block.
+ */
+export function memo<T>(compute: () => T, equal: ValueEqualityFn<T> = Object.is): () => T {
+  const node = new ComputedNode(compute, equal);
+  return () => node.read();
+}
+
 /** Creates a lazily evaluated, memoized signal derived from other signals. */
 export function computed<T>(compute: () => T, options?: SignalOptions<T>): ComputedSignal<T> {
   return callable<ComputedSignal<T>>(new ComputedNode(compute, options?.equal ?? Object.is), ComputedSignal.prototype);

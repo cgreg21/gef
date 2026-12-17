@@ -3,6 +3,11 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## Unreleased
+
+- Local imports without extension, like Angular: sources write `import { AppComponent } from './app/app.component'`. `gef build` / `compileTypeScriptProject` append the output extension (`./app/app.component.js`) or the index file (`./shared` → `./shared/index.js`) when emitting, so GJS and Node.js load the files. Package, `gi://` and `resource:///` imports and specifiers that already end in `.js` are unchanged; `rewriteRelativeImports: false` disables the rewrite.
+- `gef new` projects use `"module": "ES2022"` and `"moduleResolution": "bundler"` and import local files without extension.
+
 ## 0.1.0-alpha.6 - 2026-12-17
 
 Angular-aligned build and application structure ([analysis](docs/angular-alignment.md)):

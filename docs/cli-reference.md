@@ -161,7 +161,8 @@ the named project (default: `defaultProject`) and:
 
 1. compiles TypeScript with the project's `tsConfig` (default `tsconfig.json`)
    into `outputPath`, compiling every `@Component` template ahead of time into
-   its class (template errors stop the build, as in Angular);
+   its class (template errors stop the build, as in Angular) and appending
+   `.js` to local imports written without extension (`./app/app.component`);
 2. compiles each global stylesheet listed in `styles` (`.scss`, `.sass` or
    `.css`) to `<outputPath>/<name>.css` and validates it;
 3. copies each file or folder listed in `assets` into `outputPath`.

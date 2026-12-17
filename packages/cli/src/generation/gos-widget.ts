@@ -26,7 +26,7 @@ export function createGosWidgetFiles(name: string, title: string, projectConfig:
       "import Clutter from 'gi://Clutter';",
       "import { defineGosWidget, type StClutterNamespace, type StNamespace } from 'gnome-extension-framework/runtime';",
       "import { createStUiRegistry } from 'gnome-extension-framework/ui';",
-      "import { WidgetComponent } from './app/widget.component.js';",
+      "import { WidgetComponent } from './app/widget.component';",
       '',
       'export const create = defineGosWidget({',
       '  component: WidgetComponent,',
@@ -100,7 +100,7 @@ export function createGosWidgetFiles(name: string, title: string, projectConfig:
     'preview.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64"><rect x="2" y="2" width="92" height="60" rx="10" fill="#3978c8" fill-opacity="0.5"/><text x="48" y="40" font-family="sans-serif" font-size="18" fill="#fff" text-anchor="middle">GEF</text></svg>\n',
     'tsconfig.json': json({
       compilerOptions: {
-        target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', experimentalDecorators: true, useDefineForClassFields: false,
+        target: 'ES2022', module: 'ES2022', moduleResolution: 'bundler', experimentalDecorators: true, useDefineForClassFields: false,
         strict: true, skipLibCheck: true, allowJs: true, rootDir: 'src', outDir: 'dist', types: [],
       },
       include: ['src/**/*.ts', 'src/**/*.d.ts', 'src/**/*.js'],

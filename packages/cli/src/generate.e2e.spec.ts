@@ -106,6 +106,9 @@ describe('generated project smoke tests', () => {
         const compiledComponent = await readFile(join(project, 'dist/app/app.component.js'), 'utf8');
         expect(compiledComponent).toContain('ɵrender: (ctx, runtime) =>');
         expect(compiledComponent).toContain('runtime.element("GefButton"');
+        // Sources import local files without extension, like Angular; the build adds `.js` for GJS.
+        expect(extension).toContain("import { AppComponent } from './app/app.component';");
+        expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toContain("from './app/app.component.js'");
 
         const staged = join(root, 'staged extension');
         const { stageShellExtension } = await import(pathToFileURL(resolve('scripts/package-shell.mjs')).href);
@@ -123,6 +126,7 @@ describe('generated project smoke tests', () => {
         const main = await readFile(join(project, 'src/main.ts'), 'utf8');
         expect(main).toContain("bootstrapApplication(AppComponent, { ...appConfig, host: createGtkRenderHost(Gtk, { api: 'node-gtk' }) })");
         expect(main).not.toContain('.view.js');
+        expect(main).toContain("import { AppComponent } from './app/app.component';");
         const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
         const configModule = await import(`data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`) as {
           appConfig: { applicationId: string; window: { width: number; height: number }; router: { initialUrl: string; routes: { path: string }[] } };

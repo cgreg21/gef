@@ -1,6 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import * as ts from 'typescript';
 import { compileComponentsAot, type ComponentAotOptions } from './aot.js';
+import { createRelativeSpecifierTransformer } from './specifiers.js';
 
 export interface TypeScriptProjectOptions {
   configFilePath?: string;
@@ -11,6 +12,12 @@ export interface TypeScriptProjectOptions {
    * to emit plain TypeScript output.
    */
   aot?: boolean | ComponentAotOptions;
+  /**
+   * Appends the output extension to extensionless relative imports (default: enabled), so
+   * sources can import `./app/app.component` as in Angular while GJS and Node.js load
+   * `./app/app.component.js`.
+   */
+  rewriteRelativeImports?: boolean;
 }
 
 export interface TypeScriptProjectResult {
@@ -73,7 +80,12 @@ export function compileTypeScriptProject(
   const emit = program.emit(undefined, (fileName, content) => {
     ts.sys.writeFile(fileName, content);
     emittedFiles.push(fileName);
-  }, undefined, false, aot ? { before: [aot.transformer] } : undefined);
+  }, undefined, false, {
+    before: [
+      ...(aot ? [aot.transformer] : []),
+      ...(options.rewriteRelativeImports === false ? [] : [createRelativeSpecifierTransformer(program)]),
+    ],
+  });
   diagnostics.push(...emit.diagnostics);
 
   return {

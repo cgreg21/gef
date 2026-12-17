@@ -19,6 +19,10 @@ if (!result.success) {
 
 The compiler reads the project's `tsconfig.json`, performs TypeScript semantic checking, and emits JavaScript plus source maps. An optional `outDir` overrides the configured output directory. Type errors prevent output emission.
 
+### Imports without extension
+
+As in an Angular project, sources import local files by name only: `import { AppComponent } from './app/app.component'`. Use `"moduleResolution": "bundler"` (with `"module": "ES2022"`) in `tsconfig.json` so TypeScript accepts these specifiers. When emitting, `compileTypeScriptProject` rewrites each extensionless relative specifier (static imports, re-exports and `import()`) to the file GJS or Node.js must load: `./app/app.component` becomes `./app/app.component.js`, and a folder with an `index.ts` becomes `./folder/index.js`. Package specifiers, `gi://` and `resource:///` imports, and specifiers that already end in `.js` are left unchanged. Pass `rewriteRelativeImports: false` to disable the rewrite; `createRelativeSpecifierTransformer(program)` exposes it for custom pipelines.
+
 ### Ahead-of-time component compilation
 
 By default (`aot: true`), `compileTypeScriptProject` also compiles every `@Component` of the program, as Angular's `ngtsc` does: it reads `template` or `templateUrl` (relative to the declaring file), validates the template against the selectors, inputs and outputs of every component of the project, with the public and protected members of the class (inherited ones included), and adds the generated render function to the emitted `@Component({...})` call as the compiler-private `ɵrender` option. Template errors are reported as TypeScript diagnostics on the template file and prevent emission. `compiledComponents` in the result counts compiled templates. Pass `aot: false` to emit plain TypeScript output. `compileComponentsAot(program, rootFileNames, options)` exposes the same step for custom pipelines.

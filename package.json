@@ -1,6 +1,6 @@
 {
   "name": "gnome-extension-framework",
-  "version": "0.1.0-alpha.6",
+  "version": "0.1.0-alpha.7",
   "private": false,
   "description": "A TypeScript framework and native UI component library for GNOME Shell 51 and GTK4.",
   "type": "module",
@@ -72,6 +72,14 @@
     "./ui": {
       "types": "./dist/ui/src/index.d.ts",
       "import": "./dist/ui/src/index.js"
+    },
+    "./platform-gnome-shell": {
+      "types": "./dist/ui/src/platform/bootstrap-gnome-shell.d.ts",
+      "import": "./dist/ui/src/platform/bootstrap-gnome-shell.js"
+    },
+    "./platform-gtk": {
+      "types": "./dist/ui/src/platform/bootstrap-gtk.d.ts",
+      "import": "./dist/ui/src/platform/bootstrap-gtk.js"
     },
     "./scripts/package-app.mjs": "./scripts/package-app.mjs",
     "./scripts/package-appimage.mjs": "./scripts/package-appimage.mjs",

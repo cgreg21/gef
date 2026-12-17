@@ -30,17 +30,12 @@ Importez ensuite `dist-widget/my-clock/` depuis le gestionnaire de widgets de g-
 ```ts
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
-import { defineGosWidget } from 'gnome-extension-framework/runtime';
-import { createStUiRegistry } from 'gnome-extension-framework/ui';
-import { WidgetComponent } from './app/widget.component.js';
+import { bootstrapGosWidget } from 'gnome-extension-framework/platform-gnome-shell';
+import { WidgetComponent } from './app/widget.component';
 
-// The widget template is compiled into WidgetComponent by `gef build`.
-export const create = defineGosWidget({
-  component: WidgetComponent,
-  St,
-  clutter: Clutter,
-  components: createStUiRegistry,
-});
+// The template is compiled into WidgetComponent by `gef build`; the GEF UI components
+// are registered automatically. `defineGosWidget` (runtime) remains the lower-level API.
+export const create = bootstrapGosWidget(WidgetComponent, { St, clutter: Clutter });
 ```
 
 Pour chaque instance, la fonction retournée monte le composant sur le moteur St et renvoie à g-os `{ actor, dragHandle, update, destroy }` :

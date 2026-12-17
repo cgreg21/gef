@@ -43,7 +43,7 @@ describe('g-os widget projects', () => {
 
     const config = JSON.parse(file('gef.json')) as { projects: Record<string, unknown> };
     expect(config.projects['my-clock']).toMatchObject({ projectType: 'g-os-widget', entryPoint: 'src/widget.ts' });
-    expect(file(join('src', 'widget.ts'))).toContain('export const create = defineGosWidget({');
+    expect(file(join('src', 'widget.ts'))).toContain('export const create = bootstrapGosWidget(WidgetComponent, { St: St as StNamespace, clutter: Clutter as StClutterNamespace });');
     expect(file(join('src', 'app', 'widget.component.ts'))).toContain('@Input() context!: GosWidgetContext<WidgetConfig, WidgetState>;');
     expect(file(join('scripts', 'package.mjs'))).toContain('gnome-extension-framework/scripts/package-gos-widget.mjs');
     expect(JSON.parse(file('package.json'))).toMatchObject({ scripts: { check: 'gef widget-check' } });

@@ -12,6 +12,7 @@ const skipGenerated = (path) => !/\.(?:map|d\.ts)$/.test(path);
 const frameworkEntries = {
   'gnome-extension-framework/runtime': 'runtime/src/index.js',
   'gnome-extension-framework/ui': 'ui/src/index.js',
+  'gnome-extension-framework/platform-gnome-shell': 'ui/src/platform/bootstrap-gnome-shell.js',
 };
 export const frameworkParts = ['runtime', 'shared', 'ui'];
 

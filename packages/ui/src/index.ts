@@ -27,3 +27,5 @@ export * from './components/spinner/spinner.component.js';
 export * from './components/list-item/list-item.component.js';
 export * from './components/tabs/tabs.component.js';
 export * from './components/dialog/dialog.component.js';
+export * from './platform/bootstrap-gnome-shell.js';
+export * from './platform/bootstrap-gtk.js';

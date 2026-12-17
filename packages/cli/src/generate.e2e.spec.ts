@@ -102,9 +102,13 @@ describe('generated project smoke tests', () => {
         const staged = join(root, 'staged extension');
         const { stageShellExtension } = await import(pathToFileURL(resolve('scripts/package-shell.mjs')).href);
         await stageShellExtension(project, staged);
-        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/ui\/src\/platform\/gnome-shell-extension\.js['"]/);
-        expect(await readFile(join(staged, 'app/app.component.js'), 'utf8')).toMatch(/from ['"]\.\.\/runtime\/src\/index\.js['"]/);
-        expect(await readFile(join(staged, 'ui/src/index.js'), 'utf8')).toContain('platform/gnome-shell.js');
+        // The framework is bundled into the entry (no copy of its source tree beside it) and tree-shaken:
+        // the traffic graph of the framework is not used by this starter, so it is not in the bundle.
+        const stagedEntry = await readFile(join(staged, 'extension.js'), 'utf8');
+        expect(existsSync(join(staged, 'ui'))).toBe(false);
+        expect(stagedEntry).not.toContain('gnome-extension-framework');
+        expect(stagedEntry).toContain('defineShellApplication');
+        expect(stagedEntry).not.toContain('drawTrafficGraph');
         // The compiled entry must keep the class with its lifecycle methods, which extensions.gnome.org reviews.
         expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toMatch(/\benable\s*\(\s*\)\s*\{/);
         expect(await runCli(['ego-check', staged])).toBe(0);

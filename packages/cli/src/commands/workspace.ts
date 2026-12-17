@@ -19,12 +19,12 @@ export async function runWorkspaceCommand(
   }
 
   let scripts: string[][];
-  let packageShellExtensionProject = false;
+  let inProcessPackager: 'extension' | 'g-os-widget' | undefined;
   if (command === 'test') scripts = [['test']];
   else if (command === 'watch') scripts = [['dev:watch']];
   else {
-    // `gef package` is the whole packaging step of an extension project: a package script that only calls it
-    // (as generated projects declare) would recurse, so the extension is packaged here after the build.
+    // `gef package` is the whole packaging step of an extension or a g-os widget project: a package script that
+    // only calls it (as generated projects declare) would recurse, so the project is packaged here after the build.
     let packageScript: string | undefined;
     try {
       const project = JSON.parse(await io.readFile(resolve('package.json'))) as { scripts?: { package?: string } };
@@ -32,11 +32,12 @@ export async function runWorkspaceCommand(
     } catch {
       packageScript = undefined;
     }
+    const inProcessType = packageScript === 'gef package' || packageScript === undefined ? await inProcessProjectType(io) : undefined;
     if (packageScript && packageScript !== 'gef package') {
       scripts = [['npm', 'run', 'package']];
-    } else if (await isShellExtensionProject(io)) {
+    } else if (inProcessType) {
       scripts = [['npm', 'run', 'build']];
-      packageShellExtensionProject = true;
+      inProcessPackager = inProcessType;
     } else {
       scripts = [['npm', 'run', 'build'], ['npm', 'run', 'package:example']];
     }
@@ -51,20 +52,24 @@ export async function runWorkspaceCommand(
     if (result.output) io.stdout(result.output.trimEnd());
     if (result.status !== 0) return 1;
   }
-  if (packageShellExtensionProject) {
-    // Packaging runs in this process: the framework's packager is shipped next to the CLI.
+  if (inProcessPackager === 'extension') {
+    // Packaging runs in this process: the framework's packagers are shipped next to the CLI.
     const { packageShellExtension } = await import('../../../../scripts/package-shell.mjs');
     await packageShellExtension();
+  } else if (inProcessPackager === 'g-os-widget') {
+    const { packageGosWidget } = await import('../../../../scripts/package-gos-widget.mjs');
+    await packageGosWidget();
   }
   return 0;
 }
 
-async function isShellExtensionProject(io: Pick<CliIO, 'readFile'>): Promise<boolean> {
+/** The project type of the default project when `gef package` packages it in this process, else undefined. */
+async function inProcessProjectType(io: Pick<CliIO, 'readFile'>): Promise<'extension' | 'g-os-widget' | undefined> {
   try {
     const config = JSON.parse(await io.readFile(resolve('gef.json'))) as { defaultProject?: string; projects?: Record<string, { projectType?: string }> };
-    const project = config.defaultProject ? config.projects?.[config.defaultProject] : undefined;
-    return project?.projectType === 'extension';
+    const type = config.defaultProject ? config.projects?.[config.defaultProject]?.projectType : undefined;
+    return type === 'extension' || type === 'g-os-widget' ? type : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }

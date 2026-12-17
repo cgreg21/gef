@@ -51,12 +51,14 @@
   "files": [
     "dist",
     "scripts/package-appimage.mjs",
-    "scripts/package-shell.mjs",
     "scripts/package-gos-widget.mjs",
     "scripts/package-app.mjs",
     "scripts/package-windows.mjs",
     "scripts/package-macos.mjs",
-    "scripts/package-shell.d.mts"
+    "scripts/package-shell.d.mts",
+    "scripts/bundle-gjs.mjs",
+    "scripts/package-shell.mjs",
+    "scripts/package-gos-widget.d.mts"
   ],
   "exports": {
     ".": {
@@ -95,7 +97,8 @@
     "./scripts/package-macos.mjs": "./scripts/package-macos.mjs"
   },
   "dependencies": {
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "esbuild": "^0.28.2"
   },
   "repository": {
     "type": "git",

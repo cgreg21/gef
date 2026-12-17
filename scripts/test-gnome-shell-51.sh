@@ -107,7 +107,12 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
         if [[ "$action" == disable ]]; then expected=INACTIVE; fi
         if [[ "$target" == "$probe" && "$action" == enable ]]; then rm -f "$result"; fi
         gnome-extensions "$action" "$target"
-        extension_info="$(gnome-extensions info "$target")"
+        # The Shell applies enable and disable asynchronously: poll the state instead of reading it once.
+        for attempt in $(seq 1 30); do
+          extension_info="$(gnome-extensions info "$target")"
+          grep -Fq "State: $expected" <<< "$extension_info" && break
+          sleep 0.5
+        done
         if ! grep -Fq "State: $expected" <<< "$extension_info"; then
           echo "$target failed to reach $expected (cycle $cycle)." >&2
           printf "%s\n" "$extension_info" >&2

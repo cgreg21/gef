@@ -1,6 +1,6 @@
 import { cp, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
-import { copyCompiledOutput, embedFramework } from './package-shell.mjs';
+import { bundleCompiledEntries, copyCompiledAssets } from './bundle-gjs.mjs';
 import {
   GOS_WIDGET_PACKAGE_LIMITS,
   validateGosWidgetManifest,
@@ -60,8 +60,8 @@ export async function packageGosWidget({ project = process.cwd(), output } = {})
   const stage = resolve(output ?? join(project, 'dist-widget', manifest.id));
   await rm(stage, { recursive: true, force: true });
   await mkdir(stage, { recursive: true });
-  await copyCompiledOutput(join(project, 'dist'), stage);
-  await embedFramework(stage);
+  await copyCompiledAssets(join(project, 'dist'), stage);
+  await bundleCompiledEntries(join(project, 'dist'), stage);
   await cp(join(project, 'widget.json'), join(stage, 'widget.json'));
   for (const asset of [manifest.preview, manifest.css]) {
     if (typeof asset === 'string') await cp(join(project, asset), join(stage, asset));

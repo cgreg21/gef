@@ -1,6 +1,11 @@
 import { basename, dirname, relative, resolve } from 'node:path';
 import type { CliIO } from '../index.js';
 
+/** Matches where a class is declared: `class Name` in source, or `var Name = class` after bundling. */
+function classDeclaration(name: string): RegExp {
+  return new RegExp('\\b(?:class\\s+|(?:var|let|const)\\s+)' + name + '\\b');
+}
+
 export async function runEgoCheck(
   inputArg: string | undefined,
   io: Pick<CliIO, 'readFile' | 'listFiles' | 'stdout' | 'stderr'>,
@@ -82,7 +87,10 @@ export async function runEgoCheck(
   const shellEntry = resolve(directory, 'extension.js');
   const shellSource = javascriptSources.get(shellEntry);
   if (shellSource !== undefined) {
-    if (!/export\s+default\s+class\b/.test(shellSource)) {
+    // A bundled entry exports its class as `export { Name as default }`; a source entry uses `export default class`.
+    const defaultClass = shellSource.match(/export\s+default\s+class\s+(\w+)/)?.[1]
+      ?? shellSource.match(/export\s*\{[^}]*?\b(\w+)\s+as\s+default\b[^}]*\}/)?.[1];
+    if (defaultClass === undefined || !classDeclaration(defaultClass).test(shellSource)) {
       errors.push('extension.js: expected a default-exported extension class.');
     }
     for (const hook of ['enable', 'disable']) {
@@ -97,8 +105,10 @@ export async function runEgoCheck(
     if (hasLifecycleSideEffects.test(constructorBody)) {
       warnings.push('extension.js: constructor contains GNOME resource or signal side effects; move them into enable() and release them in disable().');
     }
-    const classStart = shellSource.indexOf('export default class');
-    const moduleSetup = classStart < 0 ? shellSource : shellSource.slice(0, classStart);
+    const classStart = defaultClass === undefined ? -1 : shellSource.search(classDeclaration(defaultClass));
+    // Module-level statements start at column 0 in both sources and bundles; indented lines are function or class bodies.
+    const moduleSetup = (classStart < 0 ? shellSource : shellSource.slice(0, classStart))
+      .split('\n').filter((line) => /^\S/.test(line)).join('\n');
     if (hasLifecycleSideEffects.test(moduleSetup)) {
       warnings.push('extension.js: module-level code may create GNOME resources or connect signals before enable(); move setup into enable().');
     }

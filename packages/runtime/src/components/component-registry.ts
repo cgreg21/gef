@@ -21,18 +21,25 @@ export class ComponentRegistry<Node> {
     return this;
   }
 
+  /**
+   * Registers a decorated component. Without a `render` function, the compiled template of `gef build` (AOT) is used,
+   * like Angular: the component needs no render function of its own.
+   */
   registerType<Instance>(
     type: new (...dependencies: any[]) => Instance,
-    render: GtplRenderFunction<Instance, Node>,
+    render?: GtplRenderFunction<Instance, Node>,
     options: Omit<ComponentDefinition<Instance, Node>, 'create' | 'render' | 'inputs' | 'outputs' | 'hostBindings'> = {},
   ): this {
     const metadata = getComponentMetadata(type);
     if (!metadata) throw new TypeError('Cannot register a component without @Component metadata.');
+    const compiled = render ?? (typeof metadata.render === 'function' ? metadata.render as GtplRenderFunction<Instance, Node> : undefined);
     return this.registerMetadata(metadata, {
       ...options,
       providers: [...(metadata.providers as readonly Provider[]), ...(options.providers ?? [])],
       create: (injector) => createInjectable(type, injector, metadata.deps as readonly Token[]),
-      render,
+      render: compiled ?? (() => {
+        throw new TypeError(`Component "${metadata.selector}" has no compiled template. Build the project with "gef build" (AOT), or pass a render function explicitly.`);
+      }),
     });
   }
 

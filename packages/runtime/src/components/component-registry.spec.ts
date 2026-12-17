@@ -22,6 +22,27 @@ describe('ComponentRegistry', () => {
     expect(registry.match('GefLabel', {})).toBeDefined();
   });
 
+  it('uses the compiled template (AOT) when no render function is passed', () => {
+    @Component({ selector: 'GefCompiledLabel', templateUrl: './compiled.gtpl', ɵrender: (instance: { label: string }, runtime: { text(value: string): object }) => runtime.text(instance.label) } as never)
+    class CompiledLabel {
+      label = 'compiled';
+    }
+    const registry = new ComponentRegistry<object>();
+    registry.registerType(CompiledLabel);
+    const definition = registry.match('GefCompiledLabel', {});
+    expect(definition).toBeDefined();
+    expect(definition?.render({ label: 'compiled' } as never, { text: (value: string) => ({ value }) } as never)).toEqual({ value: 'compiled' });
+  });
+
+  it('explains how to fix a component that has neither a compiled template nor a render function', () => {
+    @Component({ selector: 'GefUncompiledLabel', template: '<StLabel />' })
+    class UncompiledLabel {}
+    const registry = new ComponentRegistry<object>();
+    expect(() => registry.registerType(UncompiledLabel)).not.toThrow();
+    const definition = registry.match('GefUncompiledLabel', {});
+    expect(() => definition?.render({} as never, {} as never)).toThrow(/gef build/);
+  });
+
   it('registers a decorated component class directly', () => {
     @Component({ selector: 'GefDecoratedLabel', template: '<StLabel />' })
     class DecoratedLabel {

@@ -3,7 +3,7 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
-## Unreleased
+## 0.1.0-alpha.6 - 2026-12-17
 
 Angular-aligned build and application structure ([analysis](docs/angular-alignment.md)):
 
@@ -15,6 +15,7 @@ Angular-aligned build and application structure ([analysis](docs/angular-alignme
 - `ngOnInit` and `ngOnDestroy` are called alongside `onInit` and `onDestroy`.
 - `gef new` projects build with `gef build`, export `AppComponent` by name and bootstrap with `bootstrapApplication`; `gef generate component` creates a `<name>/<name>.component.ts|gtpl` folder with an `app-` selector.
 - Fix: pipes in compiled templates failed at runtime with "Invalid GTPL pipe expression site" because the runtime only accepted numeric site ids.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.6`.
 
 ## 0.1.0-alpha.5 - 2026-12-16
 

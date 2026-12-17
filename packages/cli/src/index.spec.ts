@@ -178,7 +178,7 @@ describe('GEF CLI', () => {
     expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui';");
     expect(extension).not.toContain('node-gtk');
     const projectPackage = JSON.parse(writes.find((item) => item.path.endsWith('package.json'))?.content ?? '{}') as { dependencies?: Record<string, string> };
-    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.5');
+    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.6');
     const config = JSON.parse(writes.find((item) => item.path.endsWith('gef.json'))?.content ?? '{}') as { projects: Record<string, { projectType: string }> };
     expect(config.projects['hello-world']).toMatchObject({ projectType: 'extension', sourceRoot: 'src', entryPoint: 'src/extension.ts' });
     expect(writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.gtpl')))?.content).toContain('<GefButton');
@@ -219,7 +219,7 @@ describe('GEF CLI', () => {
       bundle?: { name: string; id: string; entry: string; gtk: number };
     };
     expect(projectPackage.dependencies?.['node-gtk']).toBe('^4.1.1');
-    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.5');
+    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.6');
     expect(projectPackage.scripts?.build).toBe('gef build');
     expect(projectPackage.scripts?.start).toContain('--import node-gtk/register');
     expect(projectPackage.scripts?.package).toBe('npm run build && node scripts/package.mjs');

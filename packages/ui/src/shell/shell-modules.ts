@@ -9,6 +9,12 @@ export interface ShellModules {
   readonly Clutter: any;
   /** `gi://GObject`, for the custom actor classes GEF needs. */
   readonly GObject: any;
+  /** `gi://Gio`, for the icons of the Shell components (`gioIcon`). Optional for components that do not use icons. */
+  readonly Gio?: any;
+  /** `gi://GLib`, for the timers of the Shell components. Optional for components that do not use it. */
+  readonly GLib?: any;
+  /** `gi://Pango`, for the text layout of the Shell components. Optional for components that do not use it. */
+  readonly Pango?: any;
   /** `resource:///org/gnome/shell/ui/popupMenu.js`, for the popup menu elements. */
   readonly PopupMenu: any;
   /** The Shell's `global`, for the stage scale factor used by the spacing of fragments. */

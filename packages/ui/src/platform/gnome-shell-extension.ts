@@ -1,5 +1,8 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -20,7 +23,7 @@ export const Extension = ShellExtension as unknown as new (...args: any[]) => Ex
  * The GNOME Shell modules of an extension, imported here so that the extension's own file needs no
  * `resource:///` or `gi://` import. Their names are fixed by the Shell, so the framework owns them.
  */
-const shell = { St, Clutter, PopupMenu, PanelMenu, Main };
+const shell = { St, Clutter, Gio, GLib, Pango, PopupMenu, PanelMenu, Main };
 
 /**
  * The application of an extension: the root component is mounted in a panel indicator on enable() and

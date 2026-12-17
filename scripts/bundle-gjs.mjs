@@ -6,14 +6,15 @@ import { extname, join } from 'node:path';
 export const GJS_EXTERNALS = ['gi://*', 'resource:///*', 'system'];
 
 /**
- * Bundles the compiled entry modules of a project (its top-level `.js` files) into `stage`, with the framework
+ * Bundles the compiled entry modules of a project (its top-level `.js` files, or all of them with `allModules`) into `stage`, with the framework
  * modules they use. Unused exports are removed (tree-shaking) and nothing is minified. Dynamic imports become
  * chunks next to the entries. Modules that no entry reaches are not written.
  */
-export async function bundleCompiledEntries(compiled, stage) {
-  const entries = (await readdir(compiled, { withFileTypes: true }))
+export async function bundleCompiledEntries(compiled, stage, { allModules = false } = {}) {
+  // Every compiled module is an entry when `allModules` is set (tests import single modules); otherwise only the top level.
+  const entries = (await readdir(compiled, { recursive: allModules, withFileTypes: true }))
     .filter((entry) => entry.isFile() && extname(entry.name) === '.js')
-    .map((entry) => join(compiled, entry.name));
+    .map((entry) => join(entry.parentPath ?? entry.path, entry.name));
   if (entries.length === 0) throw new Error(`No compiled entry module in ${compiled}.`);
   await build({
     entryPoints: entries,

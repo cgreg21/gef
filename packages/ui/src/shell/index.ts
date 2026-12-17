@@ -2,6 +2,8 @@ export * from './shell-modules.js';
 export * from './shell-host.js';
 export * from './actor-utils.js';
 export * from './mount.js';
+export * from './icons.js';
+export * from './scrolling-label.js';
 export * from './components.js';
 export * from './stage-snapshot.js';
 export * from './drag-and-drop.js';

@@ -2,6 +2,7 @@ import { ComponentRegistry } from '../../../runtime/src/components/component-reg
 import type { GtplRenderRuntime } from '../../../runtime/src/rendering/gtpl-runtime.js';
 import type { StActor } from '../../../runtime/src/renderers/gnome-shell/st-render-host.js';
 import { GefCheckbox } from '../components/checkbox/checkbox.component.js';
+import { GefScrollingLabel, renderScrollingLabel } from '../shell/scrolling-label.js';
 import { GefSwitch } from '../components/switch/switch.component.js';
 import { GefAvatar } from '../components/avatar/avatar.component.js';
 import { GefButton } from '../components/button/button.component.js';
@@ -43,6 +44,7 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
       undefined,
     ),
   );
+  registry.registerType(GefScrollingLabel, renderScrollingLabel);
   registry.registerType(GefBadge,
     (badge: GefBadge, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StLabel',

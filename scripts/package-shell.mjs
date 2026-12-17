@@ -8,10 +8,10 @@ import { bundleCompiledEntries, copyCompiledAssets } from './bundle-gjs.mjs';
  * Stages a compiled project into `stage`: its entry modules bundled with the framework modules they use
  * (tree-shaken, not minified), its other files (schemas, locales, styles) copied, and its metadata.
  */
-export async function stageShellExtension(project, stage) {
+export async function stageShellExtension(project, stage, options = {}) {
   const compiled = join(project, 'dist');
   await copyCompiledAssets(compiled, stage);
-  await bundleCompiledEntries(compiled, stage);
+  await bundleCompiledEntries(compiled, stage, options);
   await cp(join(project, 'metadata.json'), join(stage, 'metadata.json'));
 }
 

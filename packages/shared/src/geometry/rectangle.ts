@@ -48,3 +48,9 @@ export function unionRectangles(first: Rectangle, second: Rectangle): Rectangle 
         return null;
     return {x: left, y: top, width, height};
 }
+
+/** Whether the point (x, y) lies inside the rectangle, its right and bottom edges excluded. */
+export function rectangleContains(rectangle: Rectangle, x: number, y: number): boolean {
+    return x >= rectangle.x && x < rectangle.x + rectangle.width &&
+        y >= rectangle.y && y < rectangle.y + rectangle.height;
+}

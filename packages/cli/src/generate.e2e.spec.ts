@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -55,28 +56,22 @@ describe('generated project smoke tests', () => {
       }
 
       if (projectType === 'extension') {
-        const config = await readFile(join(project, 'src/app/app.config.ts'), 'utf8');
-        expect(config).toContain("satisfies Omit<ShellExtensionConfig, 'shell'>");
+        // The whole Shell entry point: the framework creates the class, imports the Shell modules and mounts the root.
         const extension = await readFile(join(project, 'src/extension.ts'), 'utf8');
-        // Registration of the UI components and mounting are automatic, as with Angular.
-        expect(extension).toContain('createShellApplication(AppComponent, { ...appConfig, shell: { St, Clutter, PopupMenu, PanelMenu, Main } })');
-        expect(extension).toContain('this.app.enable(this);');
-        expect(extension).toContain('this.app.disable();');
+        expect(extension).toContain('export default class ');
+        expect(extension).toContain('extends Extension');
+        expect(extension).toContain('defineShellApplication(AppComponent)');
         expect(extension).not.toContain('createStUiRegistry');
         expect(extension).not.toContain('bootstrapApplication');
         expect(extension).not.toContain('addToStatusArea');
         expect(extension).not.toContain('.view.js');
-        expect(extension).toContain("import St from 'gi://St'");
-        const gjsDeclarations = await readFile(join(project, 'src/gjs.d.ts'), 'utf8');
-        expect(gjsDeclarations).toContain("declare module 'gi://Gio'");
-        expect(gjsDeclarations).toContain("declare module 'gi://GLib'");
-        expect(gjsDeclarations).toContain("declare module 'gi://Meta'");
-        expect(gjsDeclarations).toContain("declare module 'gi://Shell'");
-        expect(extension).toContain("import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'");
+        expect(extension).not.toContain('gi://St');
+        // The Shell modules are declared by the framework: the project itself has no gi:// import.
+        expect(existsSync(join(project, 'src/gjs.d.ts'))).toBe(false);
         expect(extension).not.toContain('gi:Gtk-4.0');
         expect(extension).not.toContain('node-gtk');
         expect(await readFile(join(project, 'src/app/app.component.gtpl'), 'utf8'))
-          .toContain('<GefButton label="Hello from GEF and GNOME Shell" />');
+          .toContain('<GefButton [label]="greeting" />');
 
         const frameworkBuild = spawnSync(process.execPath, [
           resolve(process.cwd(), 'node_modules/typescript/bin/tsc'),
@@ -107,10 +102,11 @@ describe('generated project smoke tests', () => {
         const staged = join(root, 'staged extension');
         const { stageShellExtension } = await import(pathToFileURL(resolve('scripts/package-shell.mjs')).href);
         await stageShellExtension(project, staged);
-        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/ui\/src\/platform\/bootstrap-gnome-shell\.js['"]/);
+        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/ui\/src\/platform\/gnome-shell-extension\.js['"]/);
         expect(await readFile(join(staged, 'app/app.component.js'), 'utf8')).toMatch(/from ['"]\.\.\/runtime\/src\/index\.js['"]/);
         expect(await readFile(join(staged, 'ui/src/index.js'), 'utf8')).toContain('platform/gnome-shell.js');
-        expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toContain('gnome-extension-framework/platform-gnome-shell');
+        // The compiled entry must keep the class with its lifecycle methods, which extensions.gnome.org reviews.
+        expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toMatch(/\benable\s*\(\s*\)\s*\{/);
         expect(await runCli(['ego-check', staged])).toBe(0);
       }
 

@@ -169,24 +169,27 @@ describe('GEF CLI', () => {
   it('creates a minimal extension project', async () => {
     const { io, output, writes, directories } = createIO('');
     expect(await runCli(['new', 'hello-world', 'out'], io)).toBe(0);
-    expect(writes.map((item) => item.path)).toEqual(expect.arrayContaining([expect.stringContaining('gef.json'), expect.stringContaining('metadata.json'), expect.stringContaining(join('src', 'extension.ts')), expect.stringContaining('package.json'), expect.stringContaining('tsconfig.json'), expect.stringContaining(join('scripts', 'package.mjs'))]));
+    expect(writes.map((item) => item.path)).toEqual(expect.arrayContaining([expect.stringContaining('gef.json'), expect.stringContaining('metadata.json'), expect.stringContaining(join('src', 'extension.ts')), expect.stringContaining('package.json'), expect.stringContaining('tsconfig.json'), expect.stringContaining('gef.json')]));
     const extension = writes.find((item) => item.path.endsWith(join('src', 'extension.ts')))?.content ?? '';
+    expect(extension).toContain('export default class HelloWorldExtension extends Extension');
+    expect(extension).toContain('defineShellApplication(AppComponent)');
     expect(extension).toContain('override enable(): void');
-    expect(extension).toContain('createShellApplication(AppComponent, { ...appConfig, shell: { St, Clutter, PopupMenu, PanelMenu, Main } })');
     expect(extension).not.toContain('.view.js');
-    expect(extension).toContain("import { createShellApplication } from 'gnome-extension-framework/platform-gnome-shell';");
+    expect(extension).toContain("import { Extension, defineShellApplication } from 'gnome-extension-framework/platform-gnome-shell-extension';");
+    expect(extension).not.toContain('resource:///');
+    expect(extension).not.toContain('gi://');
+    expect(writes.some((item) => item.path.endsWith(join('src', 'app', 'app.config.ts')) || item.path.endsWith(join('scripts', 'package.mjs')))).toBe(false);
     expect(extension).not.toContain('node-gtk');
     const projectPackage = JSON.parse(writes.find((item) => item.path.endsWith('package.json'))?.content ?? '{}') as { dependencies?: Record<string, string> };
     expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.9');
     const config = JSON.parse(writes.find((item) => item.path.endsWith('gef.json'))?.content ?? '{}') as { projects: Record<string, { projectType: string }> };
     expect(config.projects['hello-world']).toMatchObject({ projectType: 'extension', sourceRoot: 'src', entryPoint: 'src/extension.ts' });
     expect(writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.gtpl')))?.content).toContain('<GefButton');
-    const packageScript = writes.find((item) => item.path.endsWith(join('scripts', 'package.mjs')))?.content ?? '';
-    expect(packageScript).toContain('gnome-extension-framework/scripts/package-shell.mjs');
+    const extensionPackage = JSON.parse(writes.find((item) => item.path.endsWith('package.json'))?.content ?? '{}') as { scripts?: Record<string, string> };
+    expect(extensionPackage.scripts?.package).toBe('gef package');
     expect(extension).toContain('Do NOT upload to extensions.gnome.org');
     expect(directories).toContain(resolve('out/src'));
     expect(directories).toContain(resolve('out/src/app'));
-    expect(directories).toContain(resolve('out/scripts'));
     expect(output[0]).toContain('Created extension project');
   });
 

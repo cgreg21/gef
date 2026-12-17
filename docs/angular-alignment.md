@@ -17,7 +17,7 @@ Il décrit ce qui a été aligné et ce qui reste à faire.
 | Cycle de vie | `ngOnInit`, `ngOnDestroy` | `onInit`, `onDestroy` | Les deux formes sont appelées |
 | Réactivité | Signaux appelables, `computed` paresseux, `effect`, `input()`/`model()`/`output()`, `linkedSignal` | Signaux `get()`/`set()`, `computed` recalculé à chaque écriture, `@Input` non réactifs dans le template enfant | Alignée sur Angular, voir [réactivité](reactivity.md) |
 | DI | `inject()` ou types du constructeur | `inject()` ou `deps: [...]` explicite (pas de métadonnées de réflexion) | Inchangé (voir phase 3) |
-| Structure du projet | `angular.json`, `tsconfig.app.json`, `src/main.ts`, `src/app/app.ts|html|css`, `app.config.ts`, `app.routes.ts` | `gef.json`, `src/extension.ts` ou `src/main.ts`, `src/app/app.component.ts|gtpl`, `app.config.ts` | Idem, sans fichiers `*.view.js` ; `gef.json` accepte `tsConfig`, `styles`, `assets` comme les options du builder Angular |
+| Structure du projet | `angular.json`, `tsconfig.app.json`, `src/main.ts`, `src/app/app.ts|html|css`, `app.config.ts`, `app.routes.ts` | `gef.json`, `src/extension.ts` ou `src/main.ts`, `src/app/app.component.ts|gtpl` ; pas de `app.config.ts` ni de script de packaging pour une extension | Idem, sans fichiers `*.view.js` ; `gef.json` accepte `tsConfig`, `styles`, `assets` comme les options du builder Angular ; `gef package` empaquète l'extension sans script npm |
 
 ### Différences qui restent par nature
 

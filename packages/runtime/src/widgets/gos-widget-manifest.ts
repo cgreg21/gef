@@ -3,7 +3,7 @@
  *
  * These rules mirror g-os `validateWidgetDescription` and its importer limits so a package that passes
  * `validateGosWidgetManifest` is accepted by the g-os widget manager. GEF only produces JavaScript widgets
- * (`entry: "widget.js"`); Flux and Simple widgets keep their own g-os formats.
+ * (`entry: "widget.js"`); Simple widgets keep their own g-os format.
  */
 
 export const GOS_WIDGET_API_VERSION = 1;

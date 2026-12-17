@@ -2,7 +2,7 @@
 
 GEF peut produire des widgets JavaScript pour le gestionnaire de widgets de g-os (bureau et Dock, GNOME Shell 51). Le widget est un composant GEF avec son template GTPL. GEF le transforme en `create(context)`, la fonction que g-os appelle pour chaque instance, et l'empaquette dans un dossier que g-os importe tel quel.
 
-Seul le format JavaScript de g-os est concerné (`entry: "widget.js"`). Les widgets Flux et Widget Simple gardent leur format g-os.
+Seul le format JavaScript de g-os est concerné (`entry: "widget.js"`). Le Widget Simple garde son format g-os.
 
 ## Créer un widget
 

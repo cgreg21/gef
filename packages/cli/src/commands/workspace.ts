@@ -19,13 +19,25 @@ export async function runWorkspaceCommand(
   }
 
   let scripts: string[][];
+  let packageShellExtensionProject = false;
   if (command === 'test') scripts = [['test']];
   else if (command === 'watch') scripts = [['dev:watch']];
   else {
+    // `gef package` is the whole packaging step of an extension project: a package script that only calls it
+    // (as generated projects declare) would recurse, so the extension is packaged here after the build.
+    let packageScript: string | undefined;
     try {
       const project = JSON.parse(await io.readFile(resolve('package.json'))) as { scripts?: { package?: string } };
-      scripts = project.scripts?.package ? [['npm', 'run', 'package']] : [['npm', 'run', 'build'], ['npm', 'run', 'package:example']];
+      packageScript = project.scripts?.package;
     } catch {
+      packageScript = undefined;
+    }
+    if (packageScript && packageScript !== 'gef package') {
+      scripts = [['npm', 'run', 'package']];
+    } else if (await isShellExtensionProject(io)) {
+      scripts = [['npm', 'run', 'build']];
+      packageShellExtensionProject = true;
+    } else {
       scripts = [['npm', 'run', 'build'], ['npm', 'run', 'package:example']];
     }
   }
@@ -39,5 +51,20 @@ export async function runWorkspaceCommand(
     if (result.output) io.stdout(result.output.trimEnd());
     if (result.status !== 0) return 1;
   }
+  if (packageShellExtensionProject) {
+    // Packaging runs in this process: the framework's packager is shipped next to the CLI.
+    const { packageShellExtension } = await import('../../../../scripts/package-shell.mjs');
+    await packageShellExtension();
+  }
   return 0;
+}
+
+async function isShellExtensionProject(io: Pick<CliIO, 'readFile'>): Promise<boolean> {
+  try {
+    const config = JSON.parse(await io.readFile(resolve('gef.json'))) as { defaultProject?: string; projects?: Record<string, { projectType?: string }> };
+    const project = config.defaultProject ? config.projects?.[config.defaultProject] : undefined;
+    return project?.projectType === 'extension';
+  } catch {
+    return false;
+  }
 }

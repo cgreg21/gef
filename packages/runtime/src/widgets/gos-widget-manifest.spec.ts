@@ -29,7 +29,7 @@ describe('validateGosWidgetManifest', () => {
 
   it('reports every invalid top-level field', () => {
     const errors = validateGosWidgetManifest({
-      apiVersion: 2, id: 'My_Widget', name: ' ', entry: 'main.js', language: 'flux', preview: '../preview.png',
+      apiVersion: 2, id: 'My_Widget', name: ' ', entry: 'main.js', language: 'simple', preview: '../preview.png',
       css: '/abs.css', icon: 'bad icon', targets: ['panel'], size: { columns: 0, rows: 4 }, minimum: { width: 400, height: 10 },
     });
     expect(errors).toEqual([

@@ -124,13 +124,15 @@ results['memory: bytes per effect (1 dependency)'] = bytesPer(count, (index) => 
   const host = {
     destroy() {}, element: () => ({}), text: () => ({}), fragment: () => ({}), repeat: () => ({}),
     conditional: (condition, render, fallback) => {
-      effect(() => { const value = condition.get(); (value ? render(value) : fallback()); });
+      effect(() => { const value = condition.get(); if (value) render(value); else fallback(); });
       return {};
     },
     switch: (value, cases, renderDefault) => {
       effect(() => {
         const current = value.get();
-        (cases.find((item) => item.values.some((candidate) => Object.is(candidate, current)))?.render() ?? renderDefault?.());
+        const branch = cases.find((item) => item.values.some((candidate) => Object.is(candidate, current)));
+        if (branch) branch.render();
+        else renderDefault?.();
       });
       return {};
     },

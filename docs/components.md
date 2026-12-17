@@ -51,6 +51,37 @@ can still be passed to `bootstrapApplication` and act as a fallback.
 
 ### Bootstrap
 
+Platform entry points register the GEF UI components and mount the application
+automatically, as Angular does:
+
+```ts
+// GNOME Shell extension (src/extension.ts)
+import { createShellApplication } from 'gnome-extension-framework/platform-gnome-shell';
+
+export default class MyExtension extends Extension {
+  private readonly app = createShellApplication(AppComponent, { ...appConfig, shell: { St, Clutter, PopupMenu, PanelMenu, Main } });
+  override enable(): void { this.app.enable(this); }
+  override disable(): void { this.app.disable(); }
+}
+
+// Node-GTK application (src/main.ts)
+import { bootstrapGtkApplication } from 'gnome-extension-framework/platform-gtk';
+bootstrapGtkApplication(AppComponent, { ...appConfig, gtk: { Gtk, Adw } });
+
+// g-os widget (src/widget.ts)
+import { bootstrapGosWidget } from 'gnome-extension-framework/platform-gnome-shell';
+export const create = bootstrapGosWidget(WidgetComponent, { St, clutter: Clutter });
+```
+
+`createShellApplication` creates nothing before `enable()`; it then creates the
+St renderer, the GEF UI registry, the application and a panel indicator named
+after the extension metadata, and `disable()` destroys them in reverse order.
+`bootstrapGtkApplication` creates the libadwaita application and window and
+destroys the application when the window closes. GEF UI components can be
+listed in `imports` (`imports: [GefButton]`); they are provided by the platform.
+
+The lower-level API remains available:
+
 `bootstrapApplication(AppComponent, { host, providers, router })` creates the
 root injector, mounts the root component and, when routes are configured, its
 router outlet. It returns `{ node, component, injector, router, destroy() }`:

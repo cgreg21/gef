@@ -56,9 +56,15 @@ describe('generated project smoke tests', () => {
 
       if (projectType === 'extension') {
         const config = await readFile(join(project, 'src/app/app.config.ts'), 'utf8');
-        expect(config).toContain("satisfies Omit<ApplicationConfig<StActor>, 'host'>");
+        expect(config).toContain("satisfies Omit<ShellExtensionConfig, 'shell'>");
         const extension = await readFile(join(project, 'src/extension.ts'), 'utf8');
-        expect(extension).toContain('bootstrapApplication(AppComponent, { ...appConfig, host, components: createStUiRegistry() })');
+        // Registration of the UI components and mounting are automatic, as with Angular.
+        expect(extension).toContain('createShellApplication(AppComponent, { ...appConfig, shell: { St, Clutter, PopupMenu, PanelMenu, Main } })');
+        expect(extension).toContain('this.app.enable(this);');
+        expect(extension).toContain('this.app.disable();');
+        expect(extension).not.toContain('createStUiRegistry');
+        expect(extension).not.toContain('bootstrapApplication');
+        expect(extension).not.toContain('addToStatusArea');
         expect(extension).not.toContain('.view.js');
         expect(extension).toContain("import St from 'gi://St'");
         const gjsDeclarations = await readFile(join(project, 'src/gjs.d.ts'), 'utf8');
@@ -67,20 +73,8 @@ describe('generated project smoke tests', () => {
         expect(gjsDeclarations).toContain("declare module 'gi://Meta'");
         expect(gjsDeclarations).toContain("declare module 'gi://Shell'");
         expect(extension).toContain("import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'");
-        expect(extension).toContain('popupMenu: PopupMenu as StPopupMenuNamespace');
-        expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui'");
         expect(extension).not.toContain('gi:Gtk-4.0');
         expect(extension).not.toContain('node-gtk');
-        expect(extension).toContain('if (this.resources) return;');
-        expect(extension).toContain('resources.add(() => panelButton.destroy());');
-        expect(extension).toContain('resources.add(() => app.destroy());');
-        expect(extension).toContain('resources.dispose();');
-        expect(extension).toContain('this.resources = undefined;');
-        expect(extension).toContain('resources?.dispose();');
-        expect(extension.indexOf('this.resources = undefined;', extension.indexOf('override disable(): void'))).toBeLessThan(
-          extension.indexOf('resources?.dispose();', extension.indexOf('override disable(): void')),
-        );
-        expect(extension).toContain('catch (error)');
         expect(await readFile(join(project, 'src/app/app.component.gtpl'), 'utf8'))
           .toContain('<GefButton label="Hello from GEF and GNOME Shell" />');
 
@@ -113,18 +107,17 @@ describe('generated project smoke tests', () => {
         const staged = join(root, 'staged extension');
         const { stageShellExtension } = await import(pathToFileURL(resolve('scripts/package-shell.mjs')).href);
         await stageShellExtension(project, staged);
-        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/runtime\/src\/index\.js['"]/);
+        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/ui\/src\/platform\/bootstrap-gnome-shell\.js['"]/);
         expect(await readFile(join(staged, 'app/app.component.js'), 'utf8')).toMatch(/from ['"]\.\.\/runtime\/src\/index\.js['"]/);
-        expect(await readFile(join(staged, 'extension.js'), 'utf8')).toMatch(/from ['"]\.\/ui\/src\/index\.js['"]/);
         expect(await readFile(join(staged, 'ui/src/index.js'), 'utf8')).toContain('platform/gnome-shell.js');
-        expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toContain('gnome-extension-framework/runtime');
+        expect(await readFile(join(project, 'dist/extension.js'), 'utf8')).toContain('gnome-extension-framework/platform-gnome-shell');
         expect(await runCli(['ego-check', staged])).toBe(0);
       }
 
       if (projectType === 'application') {
         const source = await readFile(join(project, 'src/app/app.config.ts'), 'utf8');
         const main = await readFile(join(project, 'src/main.ts'), 'utf8');
-        expect(main).toContain("bootstrapApplication(AppComponent, { ...appConfig, host: createGtkRenderHost(Gtk, { api: 'node-gtk' }) })");
+        expect(main).toContain('bootstrapGtkApplication(AppComponent, { ...appConfig, gtk: { Gtk, Adw } });');
         expect(main).not.toContain('.view.js');
         expect(main).toContain("import { AppComponent } from './app/app.component';");
         const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;

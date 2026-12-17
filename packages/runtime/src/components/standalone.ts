@@ -54,6 +54,9 @@ function scopeFor<Node>(type: Function, fallback: StandaloneScopeFallback<Node>,
   for (const item of flattenImports(metadata)) {
     const component = getComponentMetadata(item);
     if (component) {
+      // A component without an AOT template (for example a GEF UI component rendered natively)
+      // may be provided by the platform registry: importing it only documents the dependency.
+      if (typeof component.render !== 'function' && fallback.components?.match(component.selector, {})) continue;
       const child = scopeFor(item, fallback, cache);
       scope.components.registerMetadata(component, {
         providers: component.providers as readonly Provider[],

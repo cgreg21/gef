@@ -172,10 +172,9 @@ describe('GEF CLI', () => {
     expect(writes.map((item) => item.path)).toEqual(expect.arrayContaining([expect.stringContaining('gef.json'), expect.stringContaining('metadata.json'), expect.stringContaining(join('src', 'extension.ts')), expect.stringContaining('package.json'), expect.stringContaining('tsconfig.json'), expect.stringContaining(join('scripts', 'package.mjs'))]));
     const extension = writes.find((item) => item.path.endsWith(join('src', 'extension.ts')))?.content ?? '';
     expect(extension).toContain('override enable(): void');
-    expect(extension).toContain('Main.panel.addToStatusArea');
-    expect(extension).toContain('bootstrapApplication(AppComponent, { ...appConfig, host, components: createStUiRegistry() })');
+    expect(extension).toContain('createShellApplication(AppComponent, { ...appConfig, shell: { St, Clutter, PopupMenu, PanelMenu, Main } })');
     expect(extension).not.toContain('.view.js');
-    expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui';");
+    expect(extension).toContain("import { createShellApplication } from 'gnome-extension-framework/platform-gnome-shell';");
     expect(extension).not.toContain('node-gtk');
     const projectPackage = JSON.parse(writes.find((item) => item.path.endsWith('package.json'))?.content ?? '{}') as { dependencies?: Record<string, string> };
     expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.6');
@@ -203,11 +202,10 @@ describe('GEF CLI', () => {
     const app = writes.find((item) => item.path.endsWith(join('src', 'main.ts')))?.content ?? '';
     expect(app).toContain("import Gtk from 'gi:Gtk-4.0'");
     expect(app).toContain("import Adw from 'gi:Adw-1'");
-    expect(app).toContain("createGtkRenderHost(Gtk, { api: 'node-gtk' })");
-    expect(app).toContain('bootstrapApplication(AppComponent, { ...appConfig, host: createGtkRenderHost(Gtk');
+    expect(app).toContain('bootstrapGtkApplication(AppComponent, { ...appConfig, gtk: { Gtk, Adw } });');
     expect(app).not.toContain('getComponentMetadata');
+    expect(app).not.toContain('createGtkRenderHost');
     expect(app).not.toContain('.view.js');
-    expect(app).toContain('application.run([])');
     const component = writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.ts')))?.content ?? '';
     expect(component).toContain("selector: 'app-root'");
     expect(component).toContain("templateUrl: './app.component.gtpl'");

@@ -223,3 +223,28 @@ describe('structural block updates', () => {
     expect(node.text).toBe('default');
   });
 });
+
+describe('component creation tracking', () => {
+  it('does not subscribe the enclosing block to signals read while mounting a component', () => {
+    class Button {
+      readonly #label = signal('');
+      get label(): string { return this.#label(); }
+      set label(value: string) { this.#label.set(value); }
+    }
+    const show = signal(true);
+    let mounts = 0;
+    const injector = new Injector();
+    const stop = effect(() => {
+      if (!show()) return;
+      mounts += 1;
+      mountComponent({
+        create: () => new Button(),
+        inputs: [{ publicName: 'label', member: 'label' }],
+        render: (instance, runtime) => runtime.text(runtime.bind(() => instance.label)),
+      }, injector, createHost(), { label: 'Save' });
+    });
+    expect(mounts).toBe(1);
+    stop();
+    injector.destroy();
+  });
+});

@@ -281,3 +281,18 @@ describe('effect memory', () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('effect loops', () => {
+  it('reports an effect that keeps invalidating itself instead of hanging', () => {
+    const value = signal(0);
+    let stop: (() => void) | undefined;
+    expect(() => { stop = effect(() => { value.set(value() + 1); }); }).toThrow('infinite loop');
+    stop?.();
+    const later = signal(0);
+    const runs: number[] = [];
+    const dispose = effect(() => runs.push(later()));
+    later.set(1);
+    expect(runs).toEqual([0, 1]);
+    dispose();
+  });
+});

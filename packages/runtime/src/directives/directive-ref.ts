@@ -1,6 +1,6 @@
 import { Injector, type Provider } from '../di/injector.js';
 import { ResourceScope } from '../resources/resource-scope.js';
-import { effect, isSignal } from '../reactivity/signal.js';
+import { effect, isSignal, untracked } from '../reactivity/signal.js';
 import { connectMembers } from '../components/signal-io.js';
 import type { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 
@@ -68,6 +68,18 @@ function resolveListenerArgument(argument: string, event: unknown): unknown {
 
 /** Instantiates a directive against a native actor and owns all host behavior. */
 export function mountDirective<Instance extends object, Node>(
+  definition: DirectiveDefinition<Instance, Node>,
+  parentInjector: Injector,
+  host: DirectiveHost<Node>,
+  node: Node,
+  inputs: Readonly<Record<string, unknown>> = {},
+): DirectiveRef<Instance> {
+  // Creating a component or directive must not subscribe the enclosing template block
+  // (an @if or @for effect) to signals read by its constructor, inputs or onInit.
+  return untracked(() => mountDirectiveUntracked(definition, parentInjector, host, node, inputs));
+}
+
+function mountDirectiveUntracked<Instance extends object, Node>(
   definition: DirectiveDefinition<Instance, Node>,
   parentInjector: Injector,
   host: DirectiveHost<Node>,

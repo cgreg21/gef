@@ -190,6 +190,9 @@ function sourcesChanged(consumer: Consumer): boolean {
   return false;
 }
 
+/** Guards against an effect that keeps invalidating itself, like Angular's NG0103. */
+const MAX_EFFECT_RUNS_PER_FLUSH = 100_000;
+
 function flushEffects(): void {
   if (flushing || batchDepth > 0 || pendingEffects.length === 0) return;
   flushing = true;
@@ -198,6 +201,10 @@ function flushEffects(): void {
   try {
     // Effects queued while flushing are appended and handled by the same loop.
     for (let index = 0; index < pendingEffects.length; index++) {
+      if (index >= MAX_EFFECT_RUNS_PER_FLUSH) {
+        for (const pending of pendingEffects) pending.queued = false;
+        throw new Error(`More than ${MAX_EFFECT_RUNS_PER_FLUSH} effect runs in one update: an effect probably writes a signal it depends on (infinite loop).`);
+      }
       const next = pendingEffects[index]!;
       next.queued = false;
       try {

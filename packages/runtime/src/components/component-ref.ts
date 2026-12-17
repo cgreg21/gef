@@ -4,7 +4,7 @@ import { ResourceScope } from '../resources/resource-scope.js';
 import type { PipeRegistry } from '../pipes/pipe-registry.js';
 import type { DirectiveRegistry } from '../directives/directive-registry.js';
 import type { ComponentRegistry } from './component-registry.js';
-import { effect, isSignal } from '../reactivity/signal.js';
+import { effect, isSignal, untracked } from '../reactivity/signal.js';
 import { connectMembers } from './signal-io.js';
 import type { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 import { getComponentMetadata } from '../../../shared/src/components/metadata.js';
@@ -61,6 +61,17 @@ export interface ComponentRef<Instance, Node> {
  * cleanup and injector lifetime in one deterministic scope.
  */
 export function mountComponent<Instance, Node>(
+  definition: ComponentDefinition<Instance, Node>,
+  parentInjector: Injector,
+  host: GtplRenderHost<Node>,
+  inputs: Readonly<Record<string, unknown>> = {},
+): ComponentRef<Instance, Node> {
+  // Creating a component or directive must not subscribe the enclosing template block
+  // (an @if or @for effect) to signals read by its constructor, inputs or onInit.
+  return untracked(() => mountComponentUntracked(definition, parentInjector, host, inputs));
+}
+
+function mountComponentUntracked<Instance, Node>(
   definition: ComponentDefinition<Instance, Node>,
   parentInjector: Injector,
   host: GtplRenderHost<Node>,

@@ -89,6 +89,12 @@ mesure le cœur réactif. Mesures sur Node 22, avant (0.1.0-alpha.7) et après c
 | 1000 `computed` jamais lus : 200 écritures | 27,9 ms | 0,02 ms |
 | Gestionnaire qui écrit 3 signaux : exécutions du binding | 3 | 1 |
 | 1000 bindings, 20 mises à jour chacun | 3,1 ms | 2,3 ms |
+| `@if (count > 0)` + `@switch` sur un compteur : branches reconstruites pour 1000 écritures | 2000 | 0 |
+
+Un bloc `@if` ou `@switch` ne reconstruit ses widgets que lorsque la branche choisie change
+(avec `@if (x; as alias)`, aussi quand la valeur change). Avant, chaque changement d'une
+valeur lue par la condition détruisait et recréait la branche. Les labels ne rappellent pas
+GTK ou St quand le texte est identique.
 
 Chaque exécution de binding évitée est aussi une mise à jour de widget GTK ou St évitée,
 donc moins de relayout et de redessin côté GPU.

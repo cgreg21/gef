@@ -152,3 +152,74 @@ describe('event batching', () => {
     expect(received).toBe(value);
   });
 });
+
+describe('structural block updates', () => {
+  /** Mimics the GTK and St hosts: one effect per block, re-rendering when it reruns. */
+  function createBlockHost() {
+    const renders: string[] = [];
+    const host: GtplRenderHost<Node> = {
+      ...createHost(),
+      conditional: (condition, render, fallback) => {
+        const node: Node = { kind: 'if' };
+        effect(() => {
+          const value = condition.get();
+          node.text = (value ? render(value) : fallback()).kind;
+        });
+        return node;
+      },
+      switch: (value, cases, renderDefault) => {
+        const node: Node = { kind: 'switch' };
+        effect(() => {
+          const current = value.get();
+          const branch = cases.find((item) => item.values.some((candidate) => Object.is(candidate, current)));
+          node.text = (branch?.render() ?? renderDefault?.() ?? { kind: 'none' }).kind;
+        });
+        return node;
+      },
+    };
+    return { host, renders };
+  }
+
+  it('keeps an @if branch while its condition stays truthy', () => {
+    const count = signal(1);
+    const { host, renders } = createBlockHost();
+    const runtime = createGtplRenderRuntime(host);
+    runtime.if(runtime.bind(() => count() > 0), () => { renders.push('branch'); return { kind: 'branch' }; }, () => ({ kind: 'empty' }));
+    count.set(2);
+    count.set(3);
+    expect(renders).toEqual(['branch']);
+    count.set(0);
+    count.set(4);
+    expect(renders).toEqual(['branch', 'branch']);
+  });
+
+  it('re-renders an @if alias branch only for a new value', () => {
+    const user = signal<{ name: string } | null>({ name: 'Ada' });
+    const tick = signal(0);
+    const { host, renders } = createBlockHost();
+    const runtime = createGtplRenderRuntime(host);
+    runtime.if(runtime.bind(() => { tick(); return user(); }), (value: { name: string } | null) => {
+      renders.push(value!.name);
+      return { kind: 'branch' };
+    }, () => ({ kind: 'empty' }));
+    tick.set(1);
+    user.set({ name: 'Grace' });
+    expect(renders).toEqual(['Ada', 'Grace']);
+  });
+
+  it('keeps a @switch case while the value still selects it', () => {
+    const value = signal<number>(1);
+    const { host, renders } = createBlockHost();
+    const runtime = createGtplRenderRuntime(host);
+    const node = runtime.switch(runtime.bind(() => value()), [
+      { values: [1, 2], render: () => { renders.push('low'); return { kind: 'low' }; } },
+      { values: [3], render: () => { renders.push('high'); return { kind: 'high' }; } },
+    ], () => { renders.push('default'); return { kind: 'default' }; });
+    value.set(2);
+    value.set(3);
+    value.set(9);
+    value.set(10);
+    expect(renders).toEqual(['low', 'high', 'default']);
+    expect(node.text).toBe('default');
+  });
+});

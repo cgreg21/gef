@@ -855,10 +855,19 @@ export function createGtkRenderHost(
       }
     },
     text(value) {
-      const actor = new Gtk.Label({ label: isGtplBinding(value) ? value.get() : value });
+      let text = isGtplBinding(value) ? value.get() : value;
+      const actor = new Gtk.Label({ label: text });
       const scope = new ResourceScope();
       own(actor, scope);
-      if (isGtplBinding(value)) scope.add(effect(() => setProperty(actor, 'label', value.get(), options.api ?? 'gjs')));
+      // Labels are not user-editable: skip the native call (and the relayout) for equal text.
+      if (isGtplBinding(value)) {
+        scope.add(effect(() => {
+          const next = value.get();
+          if (next === text) return;
+          text = next;
+          setProperty(actor, 'label', next, options.api ?? 'gjs');
+        }));
+      }
       children.set(actor, []);
       return actor;
     },

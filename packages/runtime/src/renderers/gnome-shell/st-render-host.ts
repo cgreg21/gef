@@ -710,7 +710,14 @@ export function createStRenderHost(
       const actor = new St.Label({ text: value.get() });
       const resources = new ResourceScope();
       actor.connect('destroy', () => { destroyed.add(actor); resources.dispose(); });
-      resources.add(effect(() => actor.set_property('text', value.get())));
+      let text = value.get();
+      // Labels are not user-editable: skip the native call (and the relayout) for equal text.
+      resources.add(effect(() => {
+        const next = value.get();
+        if (next === text) return;
+        text = next;
+        actor.set_property('text', next);
+      }));
       return actor;
     },
     conditional(condition, render, fallback) {

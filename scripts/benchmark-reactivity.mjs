@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 const runtimePath = process.argv[2]
   ? pathToFileURL(resolve(process.argv[2])).href
   : new URL('../dist/runtime/src/index.js', import.meta.url).href;
-const { computed, effect, signal } = await import(runtimePath);
+const { computed, createGtplRenderRuntime, effect, signal } = await import(runtimePath);
 const batch = (await import(runtimePath)).batch ?? ((callback) => callback());
 
 if (typeof globalThis.gc !== 'function') throw new Error('Run node with --expose-gc.');
@@ -115,6 +115,34 @@ results['memory: bytes per effect (1 dependency)'] = bytesPer(count, (index) => 
     }
   });
   for (const stop of stops) stop();
+}
+
+// @if (count > 0) and @switch blocks: widgets rebuilt while the selected branch stays the same.
+{
+  const count = signal(1);
+  let rebuilt = 0;
+  const host = {
+    destroy() {}, element: () => ({}), text: () => ({}), fragment: () => ({}), repeat: () => ({}),
+    conditional: (condition, render, fallback) => {
+      effect(() => { const value = condition.get(); (value ? render(value) : fallback()); });
+      return {};
+    },
+    switch: (value, cases, renderDefault) => {
+      effect(() => {
+        const current = value.get();
+        (cases.find((item) => item.values.some((candidate) => Object.is(candidate, current)))?.render() ?? renderDefault?.());
+      });
+      return {};
+    },
+  };
+  const runtime = createGtplRenderRuntime(host);
+  runtime.if(runtime.bind(() => count.get() > 0), () => { rebuilt += 1; return {}; }, () => ({}));
+  runtime.switch(runtime.bind(() => count.get() % 2), [
+    { values: [0, 1], render: () => { rebuilt += 1; return {}; } },
+  ]);
+  rebuilt = 0;
+  for (let index = 2; index < 1002; index += 1) count.set(index);
+  results['@if + @switch on a counter: branches rebuilt for 1000 writes'] = rebuilt;
 }
 
 console.log(JSON.stringify({ node: process.version, results }, null, 2));

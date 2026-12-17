@@ -5,7 +5,7 @@ import { mountDirective } from '../directives/directive-ref.js';
 import { DirectiveRegistry } from '../directives/directive-registry.js';
 import { mountComponent } from '../components/component-ref.js';
 import { ComponentRegistry } from '../components/component-registry.js';
-import { batch, isSignal, signal, type Signal } from '../reactivity/signal.js';
+import { batch, computed, isSignal, signal, type Signal } from '../reactivity/signal.js';
 import type { Router } from '../router/router.js';
 
 export interface GtplRepeatItem<Node> {
@@ -231,9 +231,19 @@ export function createGtplRenderRuntime<Node>(
       const contexts = captureContexts();
       const renderBranch = (value: unknown): Node => withContexts(contexts, () => render(value as never));
       const renderFallback = (): Node => withContexts(contexts, () => fallback?.() ?? track(host.fragment([])));
-      return isGtplBinding(condition)
-        ? track(host.conditional(condition, renderBranch, renderFallback))
-        : condition ? renderBranch(condition) : renderFallback();
+      if (!isGtplBinding(condition)) return condition ? renderBranch(condition) : renderFallback();
+      // Re-render only when the branch changes: `@if (count() > 0)` keeps its widgets while
+      // count goes from 1 to 2. With `as alias`, the branch also re-renders for a new value.
+      const selected = computed(() => {
+        const value = condition.get();
+        return render.length === 0 ? Boolean(value) : value;
+      });
+      const selectedBinding: GtplBinding<unknown> = { kind: 'binding', get: selected };
+      return track(host.conditional(
+        selectedBinding,
+        renderBranch,
+        renderFallback,
+      ));
     },
     for: (collection, renderItem, trackBy, renderEmpty) => {
       const contexts = captureContexts();
@@ -299,9 +309,15 @@ export function createGtplRenderRuntime<Node>(
         }
         return scopedDefault?.() ?? track(host.fragment([]));
       };
-      return isGtplBinding(value)
-        ? track(host.switch(value, scopedCases, scopedDefault))
-        : render(value);
+      if (!isGtplBinding(value)) return render(value);
+      // The host sees the index of the selected case: a new value that selects the same case
+      // keeps the rendered widgets instead of rebuilding them.
+      const selectedCase = computed(() => {
+        const current = value.get();
+        return scopedCases.findIndex((branch) => branch.values.some((candidate) => Object.is(candidate, current)));
+      });
+      const indexedCases = scopedCases.map((branch, index) => ({ values: [index], render: branch.render }));
+      return track(host.switch({ kind: 'binding', get: selectedCase }, indexedCases, scopedDefault));
     },
   };
 }

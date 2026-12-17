@@ -596,6 +596,8 @@ export interface EffectRef {
   destroy(): void;
 }
 
+const releasedEffect = (): void => { /* Released: the effect had no dependency. */ };
+
 class EffectNode implements Consumer {
   sources: Producer[] = NO_PRODUCERS;
   versions: number[] = NO_VERSIONS;
@@ -607,7 +609,7 @@ class EffectNode implements Consumer {
   disposed = false;
   cleanups: Array<() => void> | undefined = undefined;
 
-  constructor(private readonly callback: (onCleanup: EffectCleanupRegisterFn) => void) {}
+  constructor(private callback: (onCleanup: EffectCleanupRegisterFn) => void) {}
 
   markDirty(): void {
     if (this.disposed) return;
@@ -638,6 +640,12 @@ class EffectNode implements Consumer {
         : () => this.callback((cleanup) => { (this.cleanups ??= []).push(cleanup); }));
     } finally {
       batchDepth--;
+    }
+    // A run that read no signal can never run again, as for a binding on a constant or a
+    // plain field: release the callback and the widgets and values it captures.
+    if (this.sources.length === 0 && !this.cleanups) {
+      this.disposed = true;
+      this.callback = releasedEffect;
     }
   }
 

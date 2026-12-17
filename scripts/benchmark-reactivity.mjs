@@ -52,6 +52,13 @@ results['memory: bytes per effect (1 dependency)'] = bytesPer(count, (index) => 
   return [source, effect(() => { source.get(); })];
 }) - results['memory: bytes per signal'];
 
+// A binding on a constant or a plain field: it never runs again. What it captures (here a
+// small widget-like object) can be released after the first run.
+results['memory: bytes per constant binding'] = bytesPer(count, (index) => {
+  const widget = { label: `item ${index}`, children: new Array(32).fill(index) };
+  return effect(() => { widget.label = `item ${index}`; });
+});
+
 // Diamond: one source, 100 derived values, one binding reading all of them.
 {
   const source = signal(0);

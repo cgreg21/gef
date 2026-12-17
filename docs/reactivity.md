@@ -74,6 +74,22 @@ export class CounterComponent {
   GEF lit `name()` et écrit `name.set($event)`.
 - Un membre de `@HostBinding` peut être un signal.
 
+## Ne rien calculer pour ce qui est caché
+
+`gtkWidgetMapped(widget, scope)` et `clutterActorMapped(actor, scope)` donnent un signal vrai
+tant que le widget est affiché (fenêtre visible, page de pile active, menu GNOME Shell ouvert).
+`watchLinuxSystemInfo` accepte `active` et ne lit `/proc` que pendant ce temps :
+
+```ts
+const visible = clutterActorMapped(this.menu.actor, scope);
+watchLinuxSystemInfo(reader, scheduler, { intervalMilliseconds: 2000, onInfo, onError, active: visible }, scope);
+```
+
+Le même signal peut conditionner un `effect` coûteux ou une animation.
+
+Un effet qui n'a lu aucun signal (binding sur une constante ou un champ jamais modifié) ne
+peut plus se relancer : GEF libère alors sa fonction et ce qu'elle capture.
+
 ## Coût mémoire et CPU
 
 `node --expose-gc scripts/benchmark-reactivity.mjs` (ou `npm run benchmark:reactivity`)
@@ -84,6 +100,7 @@ mesure le cœur réactif. Mesures sur Node 22, avant (0.1.0-alpha.7) et après c
 | Mémoire par signal | 362 o | 235 o |
 | Mémoire par `computed` (hors source) | 907 o | 384 o |
 | Mémoire signal + effet (un binding) | 833 o | 748 o |
+| Mémoire d'un binding constant (avec le petit objet qu'il capture) | 801 o | 249 o |
 | 100 `computed` lus par un binding : exécutions du binding par écriture | 100 | 1 |
 | Même graphe : 200 écritures | 168 ms | 2,3 ms |
 | 1000 `computed` jamais lus : 200 écritures | 27,9 ms | 0,02 ms |

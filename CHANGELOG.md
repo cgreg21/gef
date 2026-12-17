@@ -15,6 +15,8 @@ Reactivity aligned on Angular signals, with lower memory and CPU use ([guide](do
 - Signal-based `input()`, `input.required()`, `model()` and `output()`, discovered without decorators by `gef build` and by the runtime. `[(value)]="name"` reads and writes a writable signal with `name()` / `name.set()`.
 - `@HostBinding` members may be signals.
 - `@if` and `@switch` blocks keep their widgets while the selected branch stays the same (an `@if (x; as alias)` branch also re-renders for a new value). Before, every change of a value read by the condition destroyed and rebuilt the branch. GTK and St labels skip the native call when the text is unchanged.
+- `gtkWidgetMapped(widget)` and `clutterActorMapped(actor)` signals follow whether a widget is shown; `watchLinuxSystemInfo({ active })` only polls `/proc` while it is true, so a closed menu or hidden page costs no CPU.
+- An effect that read no signal (a binding on a constant or plain field) releases its callback and what it captures after its first run (801 → 249 bytes per such binding in the benchmark).
 - Lower memory per signal (362 → 235 bytes) and per computed (907 → 384 bytes); a binding reading 100 computed values runs once per write instead of 100 times. `npm run benchmark:reactivity` measures it.
 
 ## 0.1.0-alpha.7 - 2026-12-17

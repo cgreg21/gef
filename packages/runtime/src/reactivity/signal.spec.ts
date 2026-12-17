@@ -255,3 +255,29 @@ describe('signals', () => {
     expect(kept()).toBe('d');
   });
 });
+
+describe('effect memory', () => {
+  it('releases the callback of an effect that read no signal', async () => {
+    let captured: { payload: number[] } | undefined = { payload: [1, 2, 3] };
+    const weak = new WeakRef(captured);
+    const runs: number[] = [];
+    const stop = effect(() => { runs.push(captured!.payload.length); });
+    captured = undefined;
+    const gc = (globalThis as { gc?: () => void }).gc;
+    if (gc) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      gc();
+      expect(weak.deref()).toBeUndefined();
+    }
+    expect(runs).toEqual([3]);
+    stop();
+  });
+
+  it('keeps an effect without dependencies that registered a cleanup', () => {
+    const cleanup = vi.fn();
+    const stop = effect((onCleanup) => { onCleanup(cleanup); });
+    expect(cleanup).not.toHaveBeenCalled();
+    stop();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+});

@@ -22,6 +22,7 @@ export * from './directives/directive-ref.js';
 export * from './platform/gjs.js';
 export * from './platform/cairo.js';
 export * from './platform/system-info.js';
+export * from './platform/visibility.js';
 
 export * from './directives/directive-registry.js';
 

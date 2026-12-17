@@ -7,6 +7,7 @@ import { mountComponent } from '../components/component-ref.js';
 import { ComponentRegistry } from '../components/component-registry.js';
 import { batch, isSignal, memo, signal, type Signal } from '../reactivity/signal.js';
 import type { Router } from '../router/router.js';
+import { TemplateRefs } from './template-refs.js';
 
 export interface GtplRepeatItem<Node> {
   readonly key: unknown;
@@ -50,6 +51,8 @@ export interface GtplRenderHost<Node> {
 
 export interface GtplRenderView<Node> {
   readonly node: Node;
+  /** Template reference variables (`#name`) of the view. */
+  readonly refs: TemplateRefs;
   dispose(): void;
 }
 
@@ -95,6 +98,7 @@ export function createGtplRenderRuntime<Node>(
   components: ComponentRegistry<Node> = new ComponentRegistry<Node>(),
   createdNodes?: Node[],
   onNodeCreated?: (node: Node) => void,
+  refs: TemplateRefs = new TemplateRefs(),
 ): GtplRenderRuntime<Node> {
   const track = (node: Node): Node => {
     createdNodes?.push(node);
@@ -145,12 +149,13 @@ export function createGtplRenderRuntime<Node>(
     }
     return pipes.transformAt(nameOrSite, valueOrSiteId as string | number, args[0], args[1], ...args.slice(2));
   };
-  return {
-    pipe,
-    bind,
-    setRouter: (value) => { router = value; },
-    element: (name, rawAttributes, children) => {
-      const attributes = batchHandlers(rawAttributes);
+  const createElement = (
+    name: string,
+    rawAttributes: Readonly<Record<string, unknown>>,
+    children: Node | undefined,
+    onRef?: (value: unknown, node: Node) => void,
+  ): Node => {
+    const attributes = batchHandlers(rawAttributes);
       const linkValue = attributes.routerLink;
       const elementAttributes = Object.hasOwn(attributes, 'routerLink')
         ? Object.fromEntries(Object.entries(attributes).filter(([key]) => key !== 'routerLink'))
@@ -189,6 +194,7 @@ export function createGtplRenderRuntime<Node>(
           ref.destroy();
           throw error;
         }
+        onRef?.(ref.instance, ref.view.node);
         return track(ref.view.node);
       }
       const node = host.element(name, elementAttributes, children);
@@ -199,7 +205,10 @@ export function createGtplRenderRuntime<Node>(
         throw error;
       }
       const matches = directives.match(name, elementAttributes);
-      if (matches.length === 0) return track(node);
+      if (matches.length === 0) {
+        onRef?.(node, node);
+        return track(node);
+      }
       if (!host.setProperty || !host.listen || !host.onDestroy) {
         host.destroy(node);
         throw new Error('The renderer host does not support directive host bindings and listeners.');
@@ -223,7 +232,23 @@ export function createGtplRenderRuntime<Node>(
         host.destroy(node);
         throw error;
       }
+      onRef?.(node, node);
       return track(node);
+  };
+  return {
+    pipe,
+    bind,
+    setRouter: (value) => { router = value; },
+    element: (name, rawAttributes, children) => {
+      const refNames = referenceNames(rawAttributes);
+      if (refNames.length === 0) return createElement(name, rawAttributes, children);
+      const attributes = Object.fromEntries(Object.entries(rawAttributes).filter(([key]) => !key.startsWith('#')));
+      return createElement(name, attributes, children, (value, node) => {
+        for (const refName of refNames) {
+          const remove = refs.add(refName, value);
+          host.onDestroy?.(node, remove);
+        }
+      });
     },
     text: (value) => track(host.text(value)),
     fragment: (children) => track(host.fragment(children)),
@@ -322,6 +347,12 @@ export function createGtplRenderRuntime<Node>(
   };
 }
 
+function referenceNames(attributes: Readonly<Record<string, unknown>>): string[] {
+  const names: string[] = [];
+  for (const key in attributes) if (key.startsWith('#')) names.push(key.slice(1));
+  return names;
+}
+
 /**
  * Event handlers run inside `batch`: a handler that writes several signals updates each
  * binding once, after it returns, as Angular runs change detection after an event.
@@ -359,12 +390,14 @@ export function mountGtplTemplate<Context, Node>(
   components?: ComponentRegistry<Node>,
 ): GtplRenderView<Node> {
   const ownedInjector = injector ?? new Injector();
+  const refs = new TemplateRefs();
   let createdNodes: Node[] | undefined = [];
   let node: Node;
   try {
     node = render(context, createGtplRenderRuntime(
       host, pipes, directives, ownedInjector, components, undefined,
       (created) => createdNodes?.push(created),
+      refs,
     ));
   } catch (error) {
     const failedNodes = createdNodes ?? [];
@@ -382,5 +415,5 @@ export function mountGtplTemplate<Context, Node>(
   const resources = new ResourceScope();
   if (!injector) resources.add(() => ownedInjector.destroy());
   resources.add(() => host.destroy(node));
-  return { node, dispose: () => resources.dispose() };
+  return { node, refs, dispose: () => resources.dispose() };
 }

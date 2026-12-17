@@ -269,6 +269,13 @@ describe('emitGtplTemplate', () => {
     expect(compact(output)).toContain('$gefTarget.set($event); else (ctx.volume = $event); }');
   });
 
+  it('emits #references as template reference markers', () => {
+    const parsed = parseGtpl('<GtkEntry #search placeholder="Find" />');
+    const output = emitGtplTemplate(lowerGtplStructuralDirectives(parsed.nodes).nodes);
+    expect(compact(output)).toContain('"#search": true');
+    expect(compact(output)).toContain('"placeholder": "Find"');
+  });
+
   it('binds [(x)] to a plain member or to a writable signal', () => {
     const parsed = parseGtpl('<GefSlider [(value)]="volume" /><GefSlider [(value)]="level" />');
     const lowered = lowerGtplStructuralDirectives(parsed.nodes);

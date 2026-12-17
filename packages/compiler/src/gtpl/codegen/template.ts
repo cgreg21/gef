@@ -261,7 +261,12 @@ function emitGtplTemplateInternal(
         throw new Error(`Cannot generate GTPL: ${attribute.kind} attribute "*${attribute.name}" requires a lowering pass.`);
       }
       let value: string;
-      if (attribute.kind === 'static' || attribute.kind === 'reference') {
+      if (attribute.kind === 'reference') {
+        // `#name`: registered as a template reference, read with viewChild('name').
+        attributes.push(`${JSON.stringify(`#${attribute.name}`)}: true`);
+        continue;
+      }
+      if (attribute.kind === 'static') {
         value = JSON.stringify(attribute.value);
       } else {
         const attributeLocals = attribute.kind === 'event' ? new Set([...locals, '$event']) : locals;

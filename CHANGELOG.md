@@ -3,6 +3,16 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## 0.1.0-alpha.10 - 2026-12-17
+
+- Simpler GNOME Shell extension entry point: the new `gnome-extension-framework/platform-gnome-shell-extension` export provides `Extension` and `defineShellApplication(AppComponent)`, which import the Shell modules (`St`, `Clutter`, `PopupMenu`, `PanelMenu`, `Main`) for the extension. `gef new` extension projects no longer generate `src/gjs.d.ts`, `src/app/app.config.ts` or `scripts/package.mjs`, and their root component binds its label (`<GefButton [label]="greeting" />`).
+- `gef package` packages an extension project itself after `npm run build` (the generated `package` script is now `gef package`, and is not called recursively).
+- Runtime helpers for extensions, exported from `gnome-extension-framework/runtime`: `TaskScheduler` (keyed one-shot GLib tasks, with an injectable backend), `AnimationManager`, `DelegateManager`, `LifecycleScope`, `ChromeActorManager`, `bindContextMenu`, `ownPopupMenu`, `requestJson`, `GOSCache` (bounded LRU cache with lazy expiry), drag sessions (`PositionDragSession`, `LinearReorderAdapter`), `SystemDataService` and network traffic from `/proc`, `disconnect`, `matchesKey`, and the `InputProps` / `InputValues` types.
+- Shared utilities: semantic versions and ranges (`parseVersion`, `^`, `~`, comparators, `||`), rectangles and insertion slots, clock formatting, system statistics (`cpuUsage`, `formatBytes`, `formatDuration`) and `errorMessage`.
+- GNOME Shell UI layer (`packages/ui/src/shell`): `configureShell`, the Shell GTPL host, small Shell components, drag-and-drop sources and drop targets, rounded backdrops with blur shaders, window capture and native window blur, stage snapshots and a traffic graph.
+- g-os widget documentation and manifest validation no longer mention the Flux widget format.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.10`.
+
 ## 0.1.0-alpha.9 - 2026-12-17
 
 - `@for (item of items; track item.id; virtual)` creates only the visible rows with a `GtkListView` (GTK renderer; GNOME Shell renders every row). With 5000 rows through Node-GTK: mount 1.2 s → 0.19 s, JavaScript heap 27 MB → 3.2 MB, append a row 88 ms → 2.6 ms.

@@ -18,7 +18,11 @@ function collectExpressions(nodes: readonly GtplNode[], output: TemplateExpressi
       }
     } else if (node.kind === 'element') {
       for (const attribute of node.attributes) if (attribute.parsedExpression) {
-        output.push({ expression: attribute.parsedExpression, span: attribute.valueSpan });
+        // A lowered [(x)] change event writes a writable signal with set(): check its target only.
+        const expression = attribute.twoWay && attribute.parsedExpression.kind === 'assignment'
+          ? attribute.parsedExpression.target
+          : attribute.parsedExpression;
+        output.push({ expression, span: attribute.valueSpan });
       }
       collectExpressions(node.children, output);
     } else if (node.kind === 'if-block') {

@@ -67,6 +67,35 @@ describe('discoverTypeScriptComponents', () => {
     ]);
   });
 
+  it('discovers signal inputs, models and outputs declared without decorators', async () => {
+    const directory = await createProject(`
+      const Component = (_options: object): ClassDecorator => () => {};
+      const input = Object.assign((_value?: unknown, _options?: object) => 0, { required: (_options?: object) => 0 });
+      const model = Object.assign((_value?: unknown, _options?: object) => 0, { required: (_options?: object) => 0 });
+      const output = (_options?: object) => 0;
+      @Component({ selector: 'GefCounter', template: '<StLabel>{{count()}}</StLabel>' })
+      class Counter {
+        readonly label = input('');
+        readonly id = input.required({ alias: 'counterId' });
+        readonly step = input(1, { alias: 'by' });
+        readonly count = model(0);
+        readonly checked = model.required();
+        readonly reset = output();
+        readonly done = output({ alias: 'finished' });
+        readonly local = computeSomething();
+      }
+      function computeSomething() { return 1; }
+    `);
+    const result = discoverTypeScriptComponents({ configFilePath: join(directory, 'tsconfig.json') });
+
+    expect(result.diagnostics).toEqual([]);
+    expect(result.components).toMatchObject([{
+      className: 'Counter',
+      inputs: ['label', 'counterId', 'by', 'count', 'checked'],
+      outputs: ['countChange', 'checkedChange', 'reset', 'finished'],
+    }]);
+  });
+
   it('reports dynamic component metadata instead of guessing', async () => {
     const directory = await createProject(`
       const selector = 'GefDynamic';

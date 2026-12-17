@@ -1,6 +1,7 @@
 import { Injector, type Provider } from '../di/injector.js';
 import { ResourceScope } from '../resources/resource-scope.js';
-import { effect, type ReadonlySignal } from '../reactivity/signal.js';
+import { effect, isSignal } from '../reactivity/signal.js';
+import { connectMembers } from '../components/signal-io.js';
 import type { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 
 export interface DirectiveLifecycle {
@@ -80,22 +81,7 @@ export function mountDirective<Instance extends object, Node>(
   try {
     const instance = definition.create(injector);
     if (definition.dispose) resources.add(() => definition.dispose?.(instance));
-    const outputs: Record<string, EventEmitter<unknown>> = {};
-    for (const output of definition.outputs ?? []) {
-      const emitter = (instance as Record<string, unknown>)[output.member];
-      if (!isEventEmitter(emitter)) throw new TypeError(`Directive output "${output.member}" must be an EventEmitter.`);
-      outputs[output.publicName] = emitter;
-      resources.add(() => emitter.clear());
-    }
-    for (const input of definition.inputs ?? []) {
-      if (!(input.publicName in inputs)) continue;
-      const value = inputs[input.publicName];
-      if (isBinding(value)) {
-        resources.add(effect(() => { (instance as Record<string, unknown>)[input.member] = value.get(); }));
-      } else {
-        (instance as Record<string, unknown>)[input.member] = value;
-      }
-    }
+    const outputs = connectMembers(instance, definition.inputs ?? [], definition.outputs ?? [], inputs, resources, 'Directive');
 
     if (isDirectiveLifecycle(instance)) {
       if (typeof instance.onDestroy === 'function') resources.add(() => instance.onDestroy?.());
@@ -105,7 +91,7 @@ export function mountDirective<Instance extends object, Node>(
     for (const binding of definition.hostBindings ?? []) {
       const read = () => readMember(instance, binding.member);
       const value = read();
-      if (isReadonlySignal(value)) {
+      if (isSignal(value)) {
         resources.add(effect(() => host.setProperty(node, binding.property, value.get())));
       } else if (typeof value === 'function') {
         resources.add(effect(() => host.setProperty(node, binding.property, (value as () => unknown).call(instance))));
@@ -141,21 +127,4 @@ function isDirectiveLifecycle(value: unknown): value is DirectiveLifecycle {
   return typeof value === 'object' && value !== null
     && (('onInit' in value && typeof value.onInit === 'function')
       || ('onDestroy' in value && typeof value.onDestroy === 'function'));
-}
-
-function isEventEmitter(value: unknown): value is EventEmitter<unknown> {
-  return typeof value === 'object' && value !== null
-    && 'subscribe' in value && typeof value.subscribe === 'function'
-    && 'clear' in value && typeof value.clear === 'function';
-}
-
-function isBinding(value: unknown): value is { get(): unknown } {
-  return typeof value === 'object' && value !== null && 'kind' in value
-    && value.kind === 'binding' && 'get' in value && typeof value.get === 'function';
-}
-
-function isReadonlySignal(value: unknown): value is ReadonlySignal<unknown> & { dispose?: () => void } {
-  return typeof value === 'object' && value !== null
-    && 'get' in value && typeof value.get === 'function'
-    && 'subscribe' in value && typeof value.subscribe === 'function';
 }

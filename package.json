@@ -30,7 +30,8 @@
     "lint": "eslint .",
     "test:kitchen-sink": "npm run build:kitchen-sink && node --import node-gtk/register tests/node-gtk/kitchen-sink-smoke.mjs",
     "test:gnome:generated": "npm run build && npm run test:packed -- extension",
-    "benchmark": "npm run build && node scripts/benchmark-runtime.mjs"
+    "benchmark": "npm run build && node scripts/benchmark-runtime.mjs",
+    "benchmark:reactivity": "npm run build && node --expose-gc scripts/benchmark-reactivity.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

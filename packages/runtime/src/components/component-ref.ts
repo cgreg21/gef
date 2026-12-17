@@ -4,7 +4,8 @@ import { ResourceScope } from '../resources/resource-scope.js';
 import type { PipeRegistry } from '../pipes/pipe-registry.js';
 import type { DirectiveRegistry } from '../directives/directive-registry.js';
 import type { ComponentRegistry } from './component-registry.js';
-import { effect } from '../reactivity/signal.js';
+import { effect, isSignal } from '../reactivity/signal.js';
+import { connectMembers } from './signal-io.js';
 import type { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 import { getComponentMetadata } from '../../../shared/src/components/metadata.js';
 import { createStandaloneScope, getCompiledRender } from './standalone.js';
@@ -72,19 +73,7 @@ export function mountComponent<Instance, Node>(
   try {
     const instance = definition.create(injector);
     if (definition.dispose) resources.add(() => definition.dispose?.(instance));
-    const outputs: Record<string, EventEmitter<unknown>> = {};
-    for (const output of definition.outputs ?? []) {
-      const emitter = (instance as Record<string, unknown>)[output.member];
-      if (!isEventEmitter(emitter)) throw new TypeError(`Component output "${output.member}" must be an EventEmitter.`);
-      outputs[output.publicName] = emitter;
-      resources.add(() => emitter.clear());
-    }
-    for (const input of definition.inputs ?? []) {
-      if (!(input.publicName in inputs)) continue;
-      const value = inputs[input.publicName];
-      if (isBinding(value)) resources.add(effect(() => { (instance as Record<string, unknown>)[input.member] = value.get(); }));
-      else (instance as Record<string, unknown>)[input.member] = value;
-    }
+    const outputs = connectMembers(instance as object, definition.inputs ?? [], definition.outputs ?? [], inputs, resources, 'Component');
     if (isComponentLifecycle(instance)) {
       if (typeof instance.onDestroy === 'function') resources.add(() => instance.onDestroy?.());
       if (typeof instance.ngOnDestroy === 'function') resources.add(() => instance.ngOnDestroy?.());
@@ -98,15 +87,15 @@ export function mountComponent<Instance, Node>(
       for (const binding of definition.hostBindings ?? []) {
         const value = (instance as Record<string, unknown>)[binding.member];
         if (binding.property === 'class' || binding.property === 'style') {
-          const attribute = isBinding(value)
+          const attribute = isBinding(value) || isSignal(value)
             ? binding.property === 'class' ? 'classBinding' : 'styleBinding'
             : binding.property;
-          hostAttributes[attribute] = value;
+          hostAttributes[attribute] = isSignal(value) ? { kind: 'binding', get: value } : value;
         } else if (binding.property.startsWith('class.') || binding.property.startsWith('style.')) {
-          hostAttributes[binding.property] = value;
+          hostAttributes[binding.property] = isSignal(value) ? { kind: 'binding', get: value } : value;
         } else {
           if (!host.setProperty) throw new Error('The renderer host does not support component host property bindings.');
-          if (isBinding(value)) resources.add(effect(() => host.setProperty?.(view.node, binding.property, value.get())));
+          if (isBinding(value) || isSignal(value)) resources.add(effect(() => host.setProperty?.(view.node, binding.property, value.get())));
           else host.setProperty(view.node, binding.property, value);
         }
       }
@@ -190,12 +179,6 @@ export function mountDecoratedComponent<Instance, Node>(
 function isBinding(value: unknown): value is { get(): unknown } {
   return typeof value === 'object' && value !== null && 'kind' in value
     && value.kind === 'binding' && 'get' in value && typeof value.get === 'function';
-}
-
-function isEventEmitter(value: unknown): value is EventEmitter<unknown> {
-  return typeof value === 'object' && value !== null
-    && 'subscribe' in value && typeof value.subscribe === 'function'
-    && 'clear' in value && typeof value.clear === 'function';
 }
 
 function isComponentLifecycle(value: unknown): value is ComponentLifecycle {

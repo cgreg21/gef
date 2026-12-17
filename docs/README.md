@@ -18,6 +18,7 @@ Use this index to find the guide for each part of the framework.
 
 ## Language and compiler
 
+- [Réactivité](reactivity.md) — signaux, computed, effect, input()/model()/output(), batch et coût mémoire/CPU.
 - [GTPL language](gtpl-language.md) — template syntax, expressions, control flow and source locations.
 - [Semantic analysis](semantic-analysis.md) — component contracts, identifiers and template scopes.
 - [TypeScript and native compilation](typescript-compiler.md) — TypeScript frontend, shared UI IR and experimental GTK4 Rust backend.

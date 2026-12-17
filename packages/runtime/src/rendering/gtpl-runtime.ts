@@ -5,7 +5,7 @@ import { mountDirective } from '../directives/directive-ref.js';
 import { DirectiveRegistry } from '../directives/directive-registry.js';
 import { mountComponent } from '../components/component-ref.js';
 import { ComponentRegistry } from '../components/component-registry.js';
-import { signal, type Signal } from '../reactivity/signal.js';
+import { batch, isSignal, signal, type Signal } from '../reactivity/signal.js';
 import type { Router } from '../router/router.js';
 
 export interface GtplRepeatItem<Node> {
@@ -149,7 +149,8 @@ export function createGtplRenderRuntime<Node>(
     pipe,
     bind,
     setRouter: (value) => { router = value; },
-    element: (name, attributes, children) => {
+    element: (name, rawAttributes, children) => {
+      const attributes = batchHandlers(rawAttributes);
       const linkValue = attributes.routerLink;
       const elementAttributes = Object.hasOwn(attributes, 'routerLink')
         ? Object.fromEntries(Object.entries(attributes).filter(([key]) => key !== 'routerLink'))
@@ -303,6 +304,32 @@ export function createGtplRenderRuntime<Node>(
         : render(value);
     },
   };
+}
+
+/**
+ * Event handlers run inside `batch`: a handler that writes several signals updates each
+ * binding once, after it returns, as Angular runs change detection after an event.
+ */
+function batchHandlers(attributes: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  let result: Record<string, unknown> | undefined;
+  for (const key in attributes) {
+    const value = attributes[key];
+    if (typeof value !== 'function' || isBatched(value)) continue;
+    result ??= { ...attributes };
+    const handler = value as (...args: unknown[]) => unknown;
+    const wrapped = function batchedHandler(this: unknown, ...args: unknown[]) {
+      return batch(() => handler.apply(this, args));
+    };
+    batchedHandlers.add(wrapped);
+    result[key] = wrapped;
+  }
+  return result ?? attributes;
+}
+
+const batchedHandlers = new WeakSet<object>();
+function isBatched(value: object): boolean {
+  // Signals passed as values keep their identity and API.
+  return batchedHandlers.has(value) || isSignal(value);
 }
 
 /** Renders a generated template and returns an idempotently disposable view. */

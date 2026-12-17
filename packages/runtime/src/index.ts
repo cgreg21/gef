@@ -11,6 +11,7 @@ export * from './di/injector.js';
 export * from './renderers/gtk/gtk-render-host.js';
 
 export * from './components/component-ref.js';
+export * from './components/signal-io.js';
 
 export * from '../../shared/src/events/event-emitter.js';
 

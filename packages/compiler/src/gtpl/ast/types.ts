@@ -16,6 +16,8 @@ export interface GtplAttribute {
   readonly valueSpan: SourceSpan;
   /** Parsed expression for expression-bearing bindings; absent for static/reference values and *gefFor microsyntax. */
   readonly parsedExpression?: ExpressionNode;
+  /** Set by lowering on the property and change event produced by a `[(name)]` binding. */
+  readonly twoWay?: boolean;
 }
 
 export interface TextPart {

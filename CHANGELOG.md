@@ -3,6 +3,19 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## Unreleased
+
+Reactivity aligned on Angular signals, with lower memory and CPU use ([guide](docs/reactivity.md)):
+
+- Signals are callable like Angular signals: `count()`; `count.get()` still works. `signal` and `computed` accept `{ equal }`, `asReadonly()` returns a read-only view, and `isSignal`, `untracked`, `batch` and `linkedSignal` are exported.
+- `computed` is lazy, memoized and glitch-free: it recomputes only when read after a dependency changed, and an unobserved computed keeps no subscription, so it no longer needs `dispose()` to avoid leaks.
+- `effect` runs once per change batch after every computed has settled, skips reruns when a computed recomputes to an equal value, and receives an `onCleanup` callback. It returns a handle that can be called or `destroy()`ed.
+- Template event handlers run in a batch: a handler that writes several signals updates each binding once.
+- Plain `@Input()` fields are now reactive: a child template or computed reading `this.label` updates when the parent value changes (previously only the field changed).
+- Signal-based `input()`, `input.required()`, `model()` and `output()`, discovered without decorators by `gef build` and by the runtime. `[(value)]="name"` reads and writes a writable signal with `name()` / `name.set()`.
+- `@HostBinding` members may be signals.
+- Lower memory per signal (362 → 235 bytes) and per computed (907 → 384 bytes); a binding reading 100 computed values runs once per write instead of 100 times. `npm run benchmark:reactivity` measures it.
+
 ## 0.1.0-alpha.7 - 2026-12-17
 
 - Local imports without extension, like Angular: sources write `import { AppComponent } from './app/app.component'`. `gef build` / `compileTypeScriptProject` append the output extension (`./app/app.component.js`) or the index file (`./shared` → `./shared/index.js`) when emitting, so GJS and Node.js load the files. Package, `gi://` and `resource:///` imports and specifiers that already end in `.js` are unchanged; `rewriteRelativeImports: false` disables the rewrite.

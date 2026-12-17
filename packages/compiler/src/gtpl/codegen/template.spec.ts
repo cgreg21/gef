@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emitGtplTemplate, emitGtplTemplateWithSourceMap } from './template.js';
 import { parseGtpl } from '../parser/parser.js';
 import { lowerGtplStructuralDirectives } from '../lowering/structural.js';
-import { mountGtplTemplate, signal, type GtplRenderHost } from '../../../../runtime/src/index.js';
+import { createGtplRenderRuntime, mountGtplTemplate, signal, type GtplRenderHost } from '../../../../runtime/src/index.js';
 
 function emit(source: string, componentMembers: string[] = []): string {
   const parsed = parseGtpl(source);
@@ -265,8 +265,35 @@ describe('emitGtplTemplate', () => {
     const lowered = lowerGtplStructuralDirectives(parsed.nodes);
     expect(lowered.diagnostics).toEqual([]);
     const output = emitGtplTemplate(lowered.nodes, { componentMembers: ['volume'] });
-    expect(compact(output)).toContain('"value": runtime.bind(() => ctx.volume)');
-    expect(compact(output)).toContain('"valueChange": ($event) => (ctx.volume = $event)');
+    expect(compact(output)).toContain('"value": runtime.bind(() => { const $gefTarget = ctx.volume;');
+    expect(compact(output)).toContain('$gefTarget.set($event); else (ctx.volume = $event); }');
+  });
+
+  it('binds [(x)] to a plain member or to a writable signal', () => {
+    const parsed = parseGtpl('<GefSlider [(value)]="volume" /><GefSlider [(value)]="level" />');
+    const lowered = lowerGtplStructuralDirectives(parsed.nodes);
+    const source = emitGtplTemplate(lowered.nodes, { componentMembers: ['volume', 'level'] });
+    const render = new Function(`return ${source}`)() as (context: object, runtime: unknown) => unknown;
+    const elements: Array<Record<string, unknown>> = [];
+    const runtime = createGtplRenderRuntime<object>({
+      destroy: () => {},
+      element: (_name, attributes) => { elements.push(attributes as Record<string, unknown>); return {}; },
+      text: () => ({}),
+      fragment: () => ({}),
+      repeat: () => ({}),
+      conditional: () => ({}),
+      switch: () => ({}),
+    });
+    const context = { volume: 3, level: signal(7) };
+    render(context, runtime);
+    const [plain, writable] = elements as Array<{ value: { get(): unknown }; valueChange(value: unknown): void }>;
+    expect(plain!.value.get()).toBe(3);
+    expect(writable!.value.get()).toBe(7);
+    plain!.valueChange(4);
+    writable!.valueChange(8);
+    expect(context.volume).toBe(4);
+    expect(context.level()).toBe(8);
+    expect(writable!.value.get()).toBe(8);
   });
 
   it('runs generated template source through the runtime and host', () => {

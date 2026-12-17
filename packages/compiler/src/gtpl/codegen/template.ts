@@ -7,6 +7,8 @@ import type {
   TextNode,
 } from '../ast/types.js';
 import type { ExpressionNode } from '../ast/expression.js';
+
+const WRITABLE_SIGNAL_TEST = "typeof $gefTarget === 'function' && typeof $gefTarget.set === 'function'";
 import { emitGtplExpressionWithMarkers } from './expression.js';
 
 export interface GtplTemplateOptions {
@@ -270,9 +272,21 @@ function emitGtplTemplateInternal(
           line: attribute.valueSpan.line,
           column: attribute.valueSpan.column,
         }, attribute.value, attributeLetBindings);
-        value = attribute.kind === 'event'
-          ? `($event) => ${emitted}`
-          : attribute.kind === 'property' ? `runtime.bind(() => ${emitted})` : emitted;
+        if (attribute.twoWay && attribute.kind === 'property') {
+          // [(value)]="name" also accepts a writable signal, as in Angular: read it here...
+          value = `runtime.bind(() => { const $gefTarget = ${emitted}; return ${WRITABLE_SIGNAL_TEST} ? $gefTarget() : $gefTarget; })`;
+        } else if (attribute.twoWay && attribute.kind === 'event' && attribute.parsedExpression?.kind === 'assignment') {
+          // ...and write it with set() instead of replacing it.
+          const target = expression(attribute.parsedExpression.target, attributeLocals, options, nodeMappings, {
+            line: attribute.valueSpan.line,
+            column: attribute.valueSpan.column,
+          }, attribute.value, attributeLetBindings);
+          value = `($event) => { const $gefTarget = ${target}; if (${WRITABLE_SIGNAL_TEST}) $gefTarget.set($event); else ${emitted}; }`;
+        } else {
+          value = attribute.kind === 'event'
+            ? `($event) => ${emitted}`
+            : attribute.kind === 'property' ? `runtime.bind(() => ${emitted})` : emitted;
+        }
       }
       const name = attribute.kind === 'property' && attribute.name === 'class' ? 'classBinding'
         : attribute.kind === 'property' && attribute.name === 'style' ? 'styleBinding'

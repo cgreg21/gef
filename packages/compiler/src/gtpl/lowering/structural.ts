@@ -138,8 +138,8 @@ function lowerTwoWayBindings(attributes: ElementNode['attributes'], diagnostics:
     }
     const event: IdentifierExpression = { kind: 'identifier', name: '$event', span: { start: target.span.end, end: target.span.end + 6 } };
     const assignment: AssignmentExpression = { kind: 'assignment', target, value: event, span: { start: target.span.start, end: event.span.end } };
-    lowered.push({ ...attribute, kind: 'property' });
-    lowered.push({ ...attribute, name: `${attribute.name}Change`, value: `${attribute.value} = $event`, kind: 'event', parsedExpression: assignment });
+    lowered.push({ ...attribute, kind: 'property', twoWay: true });
+    lowered.push({ ...attribute, name: `${attribute.name}Change`, value: `${attribute.value} = $event`, kind: 'event', parsedExpression: assignment, twoWay: true });
   }
   return lowered;
 }

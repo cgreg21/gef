@@ -62,7 +62,8 @@ try {
     gef([mode === 'build' ? 'build' : 'package'], project);
     const dist = join(project, 'dist');
     await access(join(dist, type === 'application' ? 'main.js' : 'extension.js'));
-    await access(join(dist, 'app/app.component.view.js'));
+    // Templates are compiled ahead of time into the component class by `gef build`.
+    assert.match(await readFile(join(dist, 'app/app.component.js'), 'utf8'), /ɵrender: \(ctx, runtime\) =>/);
     if (mode === 'extension') {
       const archive = join(project, `${projectName}@example.com.shell-extension.zip`);
       const extracted = join(temporary, 'extracted extension');

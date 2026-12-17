@@ -269,6 +269,13 @@ describe('emitGtplTemplate', () => {
     expect(compact(output)).toContain('$gefTarget.set($event); else (ctx.volume = $event); }');
   });
 
+  it('emits #references as template reference markers', () => {
+    const parsed = parseGtpl('<GtkEntry #search placeholder="Find" />');
+    const output = emitGtplTemplate(lowerGtplStructuralDirectives(parsed.nodes).nodes);
+    expect(compact(output)).toContain('"#search": true');
+    expect(compact(output)).toContain('"placeholder": "Find"');
+  });
+
   it('binds [(x)] to a plain member or to a writable signal', () => {
     const parsed = parseGtpl('<GefSlider [(value)]="volume" /><GefSlider [(value)]="level" />');
     const lowered = lowerGtplStructuralDirectives(parsed.nodes);
@@ -334,5 +341,39 @@ describe('emitGtplTemplate', () => {
     const output = emit('<label>{{name}} {{Math.max(count, 1)}}</label>', ['name', 'count']);
     expect(output).toContain('ctx.name');
     expect(compact(output)).toContain('(Math.max)(ctx.count, 1)');
+  });
+});
+
+describe('@defer', () => {
+  it('parses triggers and placeholders and emits runtime.defer', () => {
+    const parsed = parseGtpl([
+      '@defer { <GtkLabel label="idle" /> }',
+      '@defer (on immediate) { <GtkLabel label="now" /> }',
+      '@defer (on timer(2s)) { <GtkLabel label="later" /> } @placeholder { <GtkSpinner /> }',
+      '@defer (when ready) { <GtkLabel [label]="title" /> }',
+    ].join('\n'));
+    expect(parsed.diagnostics).toEqual([]);
+    const output = compact(emitGtplTemplate(lowerGtplStructuralDirectives(parsed.nodes).nodes, { componentMembers: ['ready', 'title'] }));
+    expect(output).toContain('runtime.defer({ idle: true }');
+    expect(output).toContain('runtime.defer({ immediate: true }');
+    expect(output).toContain('runtime.defer({ timer: 2000 }');
+    expect(output).toContain('runtime.element("GtkSpinner"');
+    expect(output).toContain('runtime.defer({ when: runtime.bind(() => ctx.ready) }');
+  });
+
+  it('rejects unknown triggers', () => {
+    const parsed = parseGtpl('@defer (on viewport) { <GtkLabel /> }');
+    expect(parsed.diagnostics.map((item) => item.code)).toContain('GTPL3301');
+  });
+});
+
+describe('@for virtual', () => {
+  it('passes the virtual option to the runtime', () => {
+    const parsed = parseGtpl('@for (item of items; track item.id; virtual) { <GtkLabel [label]="item.name" /> }');
+    expect(parsed.diagnostics).toEqual([]);
+    const output = compact(emitGtplTemplate(lowerGtplStructuralDirectives(parsed.nodes).nodes, { componentMembers: ['items'] }));
+    expect(output).toContain('{ virtual: true }');
+    const plain = compact(emitGtplTemplate(parseGtpl('@for (item of items; track item.id) { <GtkLabel /> }').nodes, { componentMembers: ['items'] }));
+    expect(plain).not.toContain('virtual');
   });
 });

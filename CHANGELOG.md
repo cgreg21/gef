@@ -3,6 +3,15 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## 0.1.0-alpha.9 - 2026-12-17
+
+- `@for (item of items; track item.id; virtual)` creates only the visible rows with a `GtkListView` (GTK renderer; GNOME Shell renders every row). With 5000 rows through Node-GTK: mount 1.2 s → 0.19 s, JavaScript heap 27 MB → 3.2 MB, append a row 88 ms → 2.6 ms.
+- `@defer` blocks, like Angular: `on idle` (default), `on immediate`, `on timer(500ms)` and `when condition` triggers, with an optional `@placeholder`.
+- `resource({ params, loader })`: asynchronous data as signals (`value`, `status`, `error`, `isLoading`, `reload`, `set`), with stale responses ignored, requests aborted when `AbortController` exists, and destruction with the owning component.
+- `viewChild('name')`, `viewChild.required('name')` and `viewChildren('name')` read template reference variables (`#name`) as signals that follow `@if` and `@for`. References are no longer passed to the renderer as empty attributes.
+- The GTK renderer no longer wraps the children of a `GtkBox` in an extra box when the fragment has the same orientation and spacing (one widget less per multi-child box; the 1000-row list benchmark heap goes from 8.1 MB to 7.7 MB).
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.9`.
+
 ## 0.1.0-alpha.8 - 2026-12-17
 
 Reactivity aligned on Angular signals, with lower memory and CPU use ([guide](docs/reactivity.md)):

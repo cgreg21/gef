@@ -1,4 +1,5 @@
 import { EventEmitter } from '../../../shared/src/events/event-emitter.js';
+import { isResource } from '../reactivity/resource.js';
 import { computed, effect, signal, untracked, type ComputedSignal, type ReadonlySignal, type Signal, type SignalOptions } from '../reactivity/signal.js';
 
 /**
@@ -235,6 +236,11 @@ export function connectMembers(
   resources: { add(cleanup: () => void): unknown },
   kind: 'Component' | 'Directive',
 ): Record<string, EventEmitter<unknown>> {
+  // Resources created in field initializers are destroyed with the component.
+  for (const member of Object.keys(instance)) {
+    const value = (instance as Record<string, unknown>)[member];
+    if (isResource(value)) resources.add(() => value.destroy());
+  }
   const discovered = discoverSignalMembers(instance);
   const outputs: Record<string, EventEmitter<unknown>> = {};
   for (const output of merge(declaredOutputs, discovered.outputs)) {

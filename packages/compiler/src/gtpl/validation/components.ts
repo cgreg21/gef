@@ -31,6 +31,9 @@ export function validateGtplComponents(nodes: readonly GtplNode[], options: Gtpl
     } else if (node.kind === 'switch-block') {
       node.cases.forEach((branch) => branch.children.forEach(visit));
       node.defaultCase?.children.forEach(visit);
+    } else if (node.kind === 'defer-block') {
+      node.children.forEach(visit);
+      node.placeholder.forEach(visit);
     }
   };
   nodes.forEach(visit);

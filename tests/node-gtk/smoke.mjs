@@ -160,4 +160,38 @@ assert.equal(icon.iconName, 'document-open-symbolic');
 assert.equal(progress.fraction, 0.75);
 assert.equal(textArea.buffer.text, 'external update');
 
+{
+  // @for (...; virtual): only the visible rows of a long list are created.
+  const GLib = (await import('gi:GLib-2.0')).default;
+  const pump = (count) => { const context = GLib.MainContext.default(); for (let index = 0; index < count; index += 1) context.iteration(false); };
+  const rows = signal(Array.from({ length: 5000 }, (_, id) => ({ id, name: `Row ${id}` })));
+  const list = runtime.for(
+    runtime.bind(() => rows.get()),
+    (row) => host.element('GtkLabel', { label: row.name }, undefined),
+    (row) => row.id,
+    () => host.element('GtkLabel', { label: 'No rows' }, undefined),
+    { virtual: true },
+  );
+  const window = new Gtk.Window({ defaultWidth: 300, defaultHeight: 400 });
+  window.setChild(list);
+  window.present();
+  pump(200);
+  const labels = (widget) => {
+    const found = widget instanceof Gtk.Label ? [widget.label] : [];
+    for (let child = widget.getFirstChild(); child; child = child.getNextSibling()) found.push(...labels(child));
+    return found;
+  };
+  const visible = labels(list);
+  assert.ok(visible.length > 0 && visible.length < 500, `expected only visible rows, got ${visible.length}`);
+  assert.equal(visible[0], 'Row 0');
+  rows.set([{ id: 0, name: 'Renamed' }, ...rows.get().slice(1)]);
+  pump(20);
+  assert.equal(labels(list)[0], 'Renamed');
+  rows.set([]);
+  pump(20);
+  assert.deepEqual(labels(list), ['No rows']);
+  host.destroy(list);
+  window.destroy();
+}
+
 process.stdout.write('Node-GTK renderer smoke test passed.\n');

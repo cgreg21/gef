@@ -6,6 +6,7 @@ import type { DirectiveRegistry } from '../directives/directive-registry.js';
 import type { ComponentRegistry } from './component-registry.js';
 import { effect, isSignal, untracked } from '../reactivity/signal.js';
 import { connectMembers } from './signal-io.js';
+import { connectViewQueries } from './view-queries.js';
 import type { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 import { getComponentMetadata } from '../../../shared/src/components/metadata.js';
 import { createStandaloneScope, getCompiledRender } from './standalone.js';
@@ -93,6 +94,7 @@ function mountComponentUntracked<Instance, Node>(
     }
     const view = mountGtplTemplate(instance, definition.render, host, definition.pipes, definition.directives, injector, definition.components);
     resources.add(() => view.dispose());
+    connectViewQueries(instance as object, view.refs);
     if ((definition.hostBindings?.length ?? 0) > 0) {
       const hostAttributes: Record<string, unknown> = {};
       for (const binding of definition.hostBindings ?? []) {

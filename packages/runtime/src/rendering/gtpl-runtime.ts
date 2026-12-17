@@ -5,8 +5,9 @@ import { mountDirective } from '../directives/directive-ref.js';
 import { DirectiveRegistry } from '../directives/directive-registry.js';
 import { mountComponent } from '../components/component-ref.js';
 import { ComponentRegistry } from '../components/component-registry.js';
-import { batch, isSignal, memo, signal, type Signal } from '../reactivity/signal.js';
+import { batch, effect, isSignal, memo, signal, untracked, type Signal } from '../reactivity/signal.js';
 import type { Router } from '../router/router.js';
+import { TemplateRefs } from './template-refs.js';
 
 export interface GtplRepeatItem<Node> {
   readonly key: unknown;
@@ -44,12 +45,19 @@ export interface GtplRenderHost<Node> {
   text(value: string | GtplBinding<string>): Node;
   fragment(children: readonly Node[]): Node;
   repeat(state: GtplBinding<GtplRepeatState<Node>>): Node;
+  /**
+   * Optional virtualized list for `@for (...; virtual)`: creates rows with `render()` only
+   * while they are visible and destroys them when they scroll away. Hosts without it use `repeat`.
+   */
+  virtualRepeat?(state: GtplBinding<GtplRepeatState<Node>>): Node;
   conditional<T>(condition: GtplBinding<T>, render: (value: T) => Node, fallback: () => Node): Node;
   switch(value: GtplBinding<unknown>, cases: readonly GtplSwitchCase<Node>[], renderDefault?: (() => Node) | undefined): Node;
 }
 
 export interface GtplRenderView<Node> {
   readonly node: Node;
+  /** Template reference variables (`#name`) of the view. */
+  readonly refs: TemplateRefs;
   dispose(): void;
 }
 
@@ -75,12 +83,30 @@ export interface GtplRenderRuntime<Node> {
     renderItem: (item: T, index: number, count: number, registerUpdate: (update: (item: T, index: number, count: number) => void) => void) => Node,
     trackBy: (item: T, index: number, count: number) => unknown,
     renderEmpty: () => Node,
+    options?: GtplForOptions,
   ): Node;
   switch(
     value: unknown | GtplBinding<unknown>,
     cases: readonly GtplSwitchCase<Node>[],
     renderDefault?: (() => Node) | undefined,
   ): Node;
+  /** `@defer`: renders the placeholder, then the content once the trigger fires. */
+  defer(trigger: GtplDeferTrigger, render: () => Node, placeholder?: () => Node): Node;
+}
+
+export interface GtplForOptions {
+  /** Create only the visible rows, when the renderer supports it (GTK). */
+  readonly virtual?: boolean;
+}
+
+/** When a `@defer` block creates its content. `idle` (the default) waits for the next turn of the main loop. */
+export interface GtplDeferTrigger {
+  readonly idle?: boolean;
+  readonly immediate?: boolean;
+  /** Milliseconds to wait. */
+  readonly timer?: number;
+  /** Renders once this becomes truthy; later changes are ignored, as in Angular. */
+  readonly when?: GtplBinding<unknown>;
 }
 
 /**
@@ -95,6 +121,7 @@ export function createGtplRenderRuntime<Node>(
   components: ComponentRegistry<Node> = new ComponentRegistry<Node>(),
   createdNodes?: Node[],
   onNodeCreated?: (node: Node) => void,
+  refs: TemplateRefs = new TemplateRefs(),
 ): GtplRenderRuntime<Node> {
   const track = (node: Node): Node => {
     createdNodes?.push(node);
@@ -145,12 +172,13 @@ export function createGtplRenderRuntime<Node>(
     }
     return pipes.transformAt(nameOrSite, valueOrSiteId as string | number, args[0], args[1], ...args.slice(2));
   };
-  return {
-    pipe,
-    bind,
-    setRouter: (value) => { router = value; },
-    element: (name, rawAttributes, children) => {
-      const attributes = batchHandlers(rawAttributes);
+  const createElement = (
+    name: string,
+    rawAttributes: Readonly<Record<string, unknown>>,
+    children: Node | undefined,
+    onRef?: (value: unknown, node: Node) => void,
+  ): Node => {
+    const attributes = batchHandlers(rawAttributes);
       const linkValue = attributes.routerLink;
       const elementAttributes = Object.hasOwn(attributes, 'routerLink')
         ? Object.fromEntries(Object.entries(attributes).filter(([key]) => key !== 'routerLink'))
@@ -189,6 +217,7 @@ export function createGtplRenderRuntime<Node>(
           ref.destroy();
           throw error;
         }
+        onRef?.(ref.instance, ref.view.node);
         return track(ref.view.node);
       }
       const node = host.element(name, elementAttributes, children);
@@ -199,7 +228,10 @@ export function createGtplRenderRuntime<Node>(
         throw error;
       }
       const matches = directives.match(name, elementAttributes);
-      if (matches.length === 0) return track(node);
+      if (matches.length === 0) {
+        onRef?.(node, node);
+        return track(node);
+      }
       if (!host.setProperty || !host.listen || !host.onDestroy) {
         host.destroy(node);
         throw new Error('The renderer host does not support directive host bindings and listeners.');
@@ -223,7 +255,23 @@ export function createGtplRenderRuntime<Node>(
         host.destroy(node);
         throw error;
       }
+      onRef?.(node, node);
       return track(node);
+  };
+  return {
+    pipe,
+    bind,
+    setRouter: (value) => { router = value; },
+    element: (name, rawAttributes, children) => {
+      const refNames = referenceNames(rawAttributes);
+      if (refNames.length === 0) return createElement(name, rawAttributes, children);
+      const attributes = Object.fromEntries(Object.entries(rawAttributes).filter(([key]) => !key.startsWith('#')));
+      return createElement(name, attributes, children, (value, node) => {
+        for (const refName of refNames) {
+          const remove = refs.add(refName, value);
+          host.onDestroy?.(node, remove);
+        }
+      });
     },
     text: (value) => track(host.text(value)),
     fragment: (children) => track(host.fragment(children)),
@@ -245,10 +293,11 @@ export function createGtplRenderRuntime<Node>(
         renderFallback,
       ));
     },
-    for: (collection, renderItem, trackBy, renderEmpty) => {
+    for: (collection, renderItem, trackBy, renderEmpty, options) => {
       const contexts = captureContexts();
       const getCollection = isGtplBinding(collection) ? collection.get : () => collection;
-      return track(host.repeat(bind(() => {
+      const repeat = options?.virtual && host.virtualRepeat ? host.virtualRepeat.bind(host) : host.repeat.bind(host);
+      return track(repeat(bind(() => {
         const values = Array.from(withContexts(contexts, getCollection) ?? []);
         const count = values.length;
         const keys = new Set<unknown>();
@@ -296,6 +345,31 @@ export function createGtplRenderRuntime<Node>(
         };
       })));
     },
+    defer: (trigger, render, placeholder) => {
+      const contexts = captureContexts();
+      const renderContent = (): Node => withContexts(contexts, render);
+      const renderPlaceholder = (): Node => withContexts(contexts, () => placeholder?.() ?? track(host.fragment([])));
+      const schedule = globalThis.setTimeout as ((callback: () => void, milliseconds: number) => unknown) | undefined;
+      if (trigger.immediate || (!trigger.when && !schedule)) return renderContent();
+      const ready = signal(false);
+      const node = track(host.conditional({ kind: 'binding', get: ready }, renderContent, renderPlaceholder));
+      let cancel: (() => void) | undefined;
+      if (trigger.when) {
+        const condition = trigger.when;
+        let fired = false;
+        // One-time trigger: once fired, the effect reads nothing more and is released.
+        cancel = effect(() => {
+          if (fired || !condition.get()) return;
+          fired = true;
+          untracked(() => ready.set(true));
+        });
+      } else {
+        const handle = schedule!(() => ready.set(true), trigger.timer ?? 0);
+        cancel = () => (globalThis.clearTimeout as ((handle: unknown) => void) | undefined)?.(handle);
+      }
+      host.onDestroy?.(node, cancel);
+      return node;
+    },
     switch: (value, cases, renderDefault) => {
       const contexts = captureContexts();
       const scopedCases = cases.map((branch) => ({
@@ -320,6 +394,12 @@ export function createGtplRenderRuntime<Node>(
       return track(host.switch({ kind: 'binding', get: selectedCase }, indexedCases, scopedDefault));
     },
   };
+}
+
+function referenceNames(attributes: Readonly<Record<string, unknown>>): string[] {
+  const names: string[] = [];
+  for (const key in attributes) if (key.startsWith('#')) names.push(key.slice(1));
+  return names;
 }
 
 /**
@@ -359,12 +439,14 @@ export function mountGtplTemplate<Context, Node>(
   components?: ComponentRegistry<Node>,
 ): GtplRenderView<Node> {
   const ownedInjector = injector ?? new Injector();
+  const refs = new TemplateRefs();
   let createdNodes: Node[] | undefined = [];
   let node: Node;
   try {
     node = render(context, createGtplRenderRuntime(
       host, pipes, directives, ownedInjector, components, undefined,
       (created) => createdNodes?.push(created),
+      refs,
     ));
   } catch (error) {
     const failedNodes = createdNodes ?? [];
@@ -382,5 +464,5 @@ export function mountGtplTemplate<Context, Node>(
   const resources = new ResourceScope();
   if (!injector) resources.add(() => ownedInjector.destroy());
   resources.add(() => host.destroy(node));
-  return { node, dispose: () => resources.dispose() };
+  return { node, refs, dispose: () => resources.dispose() };
 }

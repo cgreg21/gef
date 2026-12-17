@@ -1,5 +1,6 @@
 import type {
   AttributeKind,
+  DeferTrigger,
   ElementNode,
   ForContextAlias,
   GtplAttribute,
@@ -17,7 +18,7 @@ import type { SourceSpan } from '../source/span.js';
 import type { ExpressionNode } from '../ast/expression.js';
 import { parseGtplExpression } from '../expression/parser.js';
 
-const BLOCK_DIRECTIVES = ['@if', '@else', '@for', '@switch', '@let', '@case', '@default', '@empty'] as const;
+const BLOCK_DIRECTIVES = ['@if', '@else', '@for', '@switch', '@let', '@case', '@default', '@empty', '@defer', '@placeholder'] as const;
 
 function advanceQuotedCharacter(
   source: string,
@@ -104,6 +105,7 @@ class GtplParser {
     if (this.startsWithDirective('@for')) return this.parseForBlock();
     if (this.startsWithDirective('@switch')) return this.parseSwitchBlock();
     if (this.startsWithDirective('@let')) return this.parseLetDeclaration();
+    if (this.startsWithDirective('@defer')) return this.parseDeferBlock();
     if (this.peek() === '<' && this.isTagStart(this.offset)) {
       return this.parseElement();
     }
@@ -353,6 +355,50 @@ class GtplParser {
       });
     }
     return { kind: 'text', parts, span: this.span(start, end) };
+  }
+
+  private parseDeferBlock(): GtplNode {
+    const start = this.offset;
+    this.offset += '@defer'.length;
+    this.skipWhitespace();
+    let trigger: DeferTrigger = { kind: 'idle' };
+    if (this.peek() === '(') {
+      const content = this.readParenthesizedContent();
+      const raw = content.value.trim();
+      const offset = this.getTrimmedContentOffset(content);
+      const timer = /^on\s+timer\(\s*(\d+(?:\.\d+)?)\s*(ms|s)?\s*\)$/.exec(raw);
+      if (raw === '' || raw === 'on idle') trigger = { kind: 'idle' };
+      else if (raw === 'on immediate') trigger = { kind: 'immediate' };
+      else if (timer) trigger = { kind: 'timer', milliseconds: Number(timer[1]) * (timer[2] === 's' ? 1000 : 1) };
+      else if (raw.startsWith('when ')) {
+        const condition = raw.slice(5).trim();
+        const conditionOffset = offset + raw.indexOf(condition, 5);
+        const parsed = parseGtplExpression(condition);
+        this.reportExpressionDiagnostics(parsed, conditionOffset);
+        trigger = {
+          kind: 'when',
+          condition,
+          ...(parsed.expression ? { parsedCondition: parsed.expression, conditionSpan: this.span(conditionOffset, conditionOffset + condition.length) } : {}),
+        };
+      } else {
+        this.report('GTPL3301', 'Unsupported @defer trigger; use "on idle", "on immediate", "on timer(500ms)" or "when condition".', offset, offset + raw.length);
+      }
+      this.skipWhitespace();
+    }
+    const children = this.parseBraceBlock();
+    let blockEnd = this.offset;
+    let placeholder: GtplNode[] = [];
+    const afterContent = this.offset;
+    this.skipWhitespace();
+    if (this.startsWithDirective('@placeholder')) {
+      this.offset += '@placeholder'.length;
+      this.skipWhitespace();
+      placeholder = this.parseBraceBlock();
+      blockEnd = this.offset;
+    } else {
+      this.offset = afterContent;
+    }
+    return { kind: 'defer-block', trigger, children, placeholder, span: this.span(start, blockEnd) };
   }
 
   private parseIfBlock(): GtplNode {
@@ -605,6 +651,7 @@ class GtplParser {
     let track = '';
     let trackOffset = headerStart;
     const aliases: ForContextAlias[] = [];
+    let virtual = false;
     let sawTrack = false;
     for (const segment of segments.slice(1)) {
       const value = segment.value.trim();
@@ -639,7 +686,11 @@ class GtplParser {
         }
         continue;
       }
-      this.reportForHeaderSegment('GTPL3012', 'Unsupported @for header segment; expected "track expression" or "let alias = $index".', headerContent.start, segment);
+      if (value === 'virtual') {
+        virtual = true;
+        continue;
+      }
+      this.reportForHeaderSegment('GTPL3012', 'Unsupported @for header segment; expected "track expression", "let alias = $index" or "virtual".', headerContent.start, segment);
     }
     if (!sawTrack) this.report('GTPL3002', '@for requires a track expression.', headerStart, this.offset);
     const parsedTrack = parseGtplExpression(track);
@@ -664,7 +715,7 @@ class GtplParser {
       blockEnd = this.offset;
       this.skipWhitespace();
     }
-    return { kind: 'for-block', item, collection, track, aliases, children, empty,
+    return { kind: 'for-block', item, collection, track, aliases, children, empty, ...(virtual ? { virtual } : {}),
       ...(parsedCollection.expression ? { parsedCollection: parsedCollection.expression, collectionSpan: this.span(collectionOffset, collectionOffset + collection.length) } : {}),
       ...(parsedTrack.expression ? { parsedTrack: parsedTrack.expression, trackSpan: this.span(trackOffset, trackOffset + track.length) } : {}),
       span: this.span(start, blockEnd) };

@@ -1,5 +1,6 @@
 import type {
   ElementNode,
+  DeferBlockNode,
   ForBlockNode,
   GtplNode,
   IfBlockNode,
@@ -123,6 +124,11 @@ function collectTemplateNames(nodes: readonly GtplNode[], names: Set<string>): v
         collectTemplateNames(node.children, names);
         collectTemplateNames(node.empty, names);
         break;
+      case 'defer-block':
+        if (node.trigger.kind === 'when' && node.trigger.parsedCondition) collectIdentifiers(node.trigger.parsedCondition, names);
+        collectTemplateNames(node.children, names);
+        collectTemplateNames(node.placeholder, names);
+        break;
       case 'switch-block':
         if (node.parsedExpression) collectIdentifiers(node.parsedExpression, names);
         for (const branch of node.cases) {
@@ -218,7 +224,7 @@ function emitGtplTemplateInternal(
     // control-flow blocks; any real text keeps every whitespace node around it.
     const isElementContainer = contentNodes.length > 0
       && contentNodes.every((node) => node.kind === 'element' || node.kind === 'if-block'
-        || node.kind === 'for-block' || node.kind === 'switch-block');
+        || node.kind === 'for-block' || node.kind === 'switch-block' || node.kind === 'defer-block');
     const nodes = isElementContainer
       ? items.filter((node) => node.kind === 'let-declaration' || !isWhitespaceOnlyText(node))
       : items;
@@ -261,7 +267,12 @@ function emitGtplTemplateInternal(
         throw new Error(`Cannot generate GTPL: ${attribute.kind} attribute "*${attribute.name}" requires a lowering pass.`);
       }
       let value: string;
-      if (attribute.kind === 'static' || attribute.kind === 'reference') {
+      if (attribute.kind === 'reference') {
+        // `#name`: registered as a template reference, read with viewChild('name').
+        attributes.push(`${JSON.stringify(`#${attribute.name}`)}: true`);
+        continue;
+      }
+      if (attribute.kind === 'static') {
         value = JSON.stringify(attribute.value);
       } else {
         const attributeLocals = attribute.kind === 'event' ? new Set([...locals, '$event']) : locals;
@@ -355,7 +366,7 @@ function emitGtplTemplateInternal(
     ${node.aliases.map((alias) => `const ${alias.name} = ${alias.context};`).join(' ')}
     return ${track};
   },
-  () => ${empty}
+  () => ${empty}${node.virtual ? ',\n  { virtual: true }' : ''}
 )`;
   };
 
@@ -370,6 +381,15 @@ function emitGtplTemplateInternal(
     return `runtime.switch(runtime.bind(() => ${expression(node.parsedExpression, locals, options, nodeMappings, node.expressionSpan, node.expression, letBindings)}), [${cases.join(', ')}], ${fallback})`;
   };
 
+  const renderDefer = (node: DeferBlockNode, locals: ReadonlySet<string>, letBindings: ReadonlyMap<string, string>): string => {
+    const trigger = node.trigger;
+    const triggerCode = trigger.kind === 'when'
+      ? `{ when: runtime.bind(() => ${expression(trigger.parsedCondition, locals, options, nodeMappings, trigger.conditionSpan, trigger.condition, letBindings)}) }`
+      : trigger.kind === 'timer' ? `{ timer: ${trigger.milliseconds} }` : `{ ${trigger.kind}: true }`;
+    const placeholder = node.placeholder.length > 0 ? `() => ${renderNodes(node.placeholder, locals, letBindings)}` : 'undefined';
+    return `runtime.defer(${triggerCode}, () => ${renderNodes(node.children, locals, letBindings)}, ${placeholder})`;
+  };
+
   const renderNode = (node: GtplNode, locals: ReadonlySet<string>, letBindings: ReadonlyMap<string, string>): string => {
     const marker = nodeMappings.length;
     nodeMappings.push({ generatedLine: 0, generatedColumn: 0, sourceLine: node.span.line - 1, sourceColumn: node.span.column - 1 });
@@ -380,6 +400,7 @@ function emitGtplTemplateInternal(
       case 'if-block': rendered = renderIf(node, locals, letBindings); break;
       case 'for-block': rendered = renderFor(node as ForBlockNode, locals, letBindings); break;
       case 'switch-block': rendered = renderSwitch(node, locals, letBindings); break;
+      case 'defer-block': rendered = renderDefer(node, locals, letBindings); break;
       case 'let-declaration': rendered = 'runtime.fragment([])'; break;
     }
     return `/*__GEF_MAP_${marker}__*/${rendered}`;

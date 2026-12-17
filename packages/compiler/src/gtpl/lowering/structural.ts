@@ -194,6 +194,9 @@ function lowerNodes(nodes: readonly GtplNode[], diagnostics: Diagnostic[]): Gtpl
     if (node.kind === 'for-block') {
       return { ...node, children: lowerNodes(node.children, diagnostics), empty: lowerNodes(node.empty, diagnostics) };
     }
+    if (node.kind === 'defer-block') {
+      return { ...node, children: lowerNodes(node.children, diagnostics), placeholder: lowerNodes(node.placeholder, diagnostics) };
+    }
     if (node.kind === 'switch-block') {
       return {
         ...node,

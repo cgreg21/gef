@@ -93,6 +93,13 @@ class GtplSemanticAnalyzer {
       case 'switch-block':
         this.visitSwitch(node, scope);
         return;
+      case 'defer-block':
+        if (node.trigger.kind === 'when' && node.trigger.parsedCondition) {
+          this.checkExpression(node.trigger.parsedCondition, scope, node.trigger.conditionSpan ?? node.span);
+        }
+        for (const child of node.children) this.visit(child, new Scope(scope));
+        for (const child of node.placeholder) this.visit(child, new Scope(scope));
+        return;
     }
   }
 

@@ -3,12 +3,13 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
-## Unreleased
+## 0.1.0-alpha.7 - 2026-12-17
 
 - Local imports without extension, like Angular: sources write `import { AppComponent } from './app/app.component'`. `gef build` / `compileTypeScriptProject` append the output extension (`./app/app.component.js`) or the index file (`./shared` → `./shared/index.js`) when emitting, so GJS and Node.js load the files. Package, `gi://` and `resource:///` imports and specifiers that already end in `.js` are unchanged; `rewriteRelativeImports: false` disables the rewrite.
 - Automatic registration and mounting, like Angular: `gnome-extension-framework/platform-gnome-shell` exports `createShellApplication(AppComponent, { ...appConfig, shell: { St, Clutter, PopupMenu, PanelMenu, Main } })` (the extension's `enable()` / `disable()` call `app.enable(this)` / `app.disable()`), `bootstrapShellExtension(Extension, AppComponent, config)` and `bootstrapGosWidget(WidgetComponent, { St })`; `gnome-extension-framework/platform-gtk` exports `bootstrapGtkApplication(AppComponent, { ...appConfig, gtk: { Gtk, Adw } })`. They create the renderer, register the GEF UI components, bootstrap the application and mount it (panel indicator, window or g-os widget) with its cleanup; generated projects use them.
 - `imports: [GefButton]` is accepted in a component: a UI component without an AOT template is taken from the platform registry.
 - `gef new` projects use `"module": "ES2022"` and `"moduleResolution": "bundler"` and import local files without extension.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.7`.
 
 ## 0.1.0-alpha.6 - 2026-12-17
 

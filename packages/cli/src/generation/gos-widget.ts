@@ -112,7 +112,7 @@ export function createGosWidgetFiles(name: string, title: string, projectConfig:
         check: 'gef widget-check',
         package: 'npm run build && node scripts/package.mjs',
       },
-      dependencies: { 'gnome-extension-framework': '^0.1.0-alpha.6' },
+      dependencies: { 'gnome-extension-framework': '^0.1.0-alpha.7' },
       devDependencies: { typescript: '^5.9.3' },
     }),
     'scripts/package.mjs': "import { packageGosWidget } from 'gnome-extension-framework/scripts/package-gos-widget.mjs';\n\nawait packageGosWidget();\n",

@@ -5,7 +5,7 @@ import { mountDirective } from '../directives/directive-ref.js';
 import { DirectiveRegistry } from '../directives/directive-registry.js';
 import { mountComponent } from '../components/component-ref.js';
 import { ComponentRegistry } from '../components/component-registry.js';
-import { batch, isSignal, memo, signal, type Signal } from '../reactivity/signal.js';
+import { batch, effect, isSignal, memo, signal, untracked, type Signal } from '../reactivity/signal.js';
 import type { Router } from '../router/router.js';
 import { TemplateRefs } from './template-refs.js';
 
@@ -84,6 +84,18 @@ export interface GtplRenderRuntime<Node> {
     cases: readonly GtplSwitchCase<Node>[],
     renderDefault?: (() => Node) | undefined,
   ): Node;
+  /** `@defer`: renders the placeholder, then the content once the trigger fires. */
+  defer(trigger: GtplDeferTrigger, render: () => Node, placeholder?: () => Node): Node;
+}
+
+/** When a `@defer` block creates its content. `idle` (the default) waits for the next turn of the main loop. */
+export interface GtplDeferTrigger {
+  readonly idle?: boolean;
+  readonly immediate?: boolean;
+  /** Milliseconds to wait. */
+  readonly timer?: number;
+  /** Renders once this becomes truthy; later changes are ignored, as in Angular. */
+  readonly when?: GtplBinding<unknown>;
 }
 
 /**
@@ -320,6 +332,31 @@ export function createGtplRenderRuntime<Node>(
           }),
         };
       })));
+    },
+    defer: (trigger, render, placeholder) => {
+      const contexts = captureContexts();
+      const renderContent = (): Node => withContexts(contexts, render);
+      const renderPlaceholder = (): Node => withContexts(contexts, () => placeholder?.() ?? track(host.fragment([])));
+      const schedule = globalThis.setTimeout as ((callback: () => void, milliseconds: number) => unknown) | undefined;
+      if (trigger.immediate || (!trigger.when && !schedule)) return renderContent();
+      const ready = signal(false);
+      const node = track(host.conditional({ kind: 'binding', get: ready }, renderContent, renderPlaceholder));
+      let cancel: (() => void) | undefined;
+      if (trigger.when) {
+        const condition = trigger.when;
+        let fired = false;
+        // One-time trigger: once fired, the effect reads nothing more and is released.
+        cancel = effect(() => {
+          if (fired || !condition.get()) return;
+          fired = true;
+          untracked(() => ready.set(true));
+        });
+      } else {
+        const handle = schedule!(() => ready.set(true), trigger.timer ?? 0);
+        cancel = () => (globalThis.clearTimeout as ((handle: unknown) => void) | undefined)?.(handle);
+      }
+      host.onDestroy?.(node, cancel);
+      return node;
     },
     switch: (value, cases, renderDefault) => {
       const contexts = captureContexts();

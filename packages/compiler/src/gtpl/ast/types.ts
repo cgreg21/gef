@@ -112,7 +112,22 @@ export interface LetDeclarationNode {
   readonly expressionSpan?: SourceSpan;
   readonly span: SourceSpan;
 }
-export type GtplNode = ElementNode | TextNode | IfBlockNode | ForBlockNode | SwitchBlockNode | LetDeclarationNode;
+/** When the content of a `@defer` block is created. */
+export type DeferTrigger =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'immediate' }
+  | { readonly kind: 'timer'; readonly milliseconds: number }
+  | { readonly kind: 'when'; readonly condition: string; readonly parsedCondition?: ExpressionNode; readonly conditionSpan?: SourceSpan };
+
+/** `@defer (trigger) { content } @placeholder { shown until then }`, as in Angular. */
+export interface DeferBlockNode {
+  readonly kind: 'defer-block';
+  readonly trigger: DeferTrigger;
+  readonly children: readonly GtplNode[];
+  readonly placeholder: readonly GtplNode[];
+  readonly span: SourceSpan;
+}
+export type GtplNode = ElementNode | TextNode | IfBlockNode | ForBlockNode | SwitchBlockNode | LetDeclarationNode | DeferBlockNode;
 
 export interface GtplParseResult {
   readonly nodes: readonly GtplNode[];

@@ -134,3 +134,41 @@ describe('resource', () => {
     injector.destroy();
   });
 });
+
+describe('@defer', () => {
+  it('renders the placeholder, then the content on idle, on timer and when a condition holds', async () => {
+    const { createGtplRenderRuntime } = await import('../rendering/gtpl-runtime.js');
+    const host = createHost();
+    const runtime = createGtplRenderRuntime(host);
+    const ready = signal(false);
+    const idle = runtime.defer({ idle: true }, () => ({ kind: 'content' }), () => ({ kind: 'placeholder' }));
+    const timer = runtime.defer({ timer: 20 }, () => ({ kind: 'content' }));
+    const when = runtime.defer({ when: runtime.bind(() => ready()) }, () => ({ kind: 'content' }), () => ({ kind: 'placeholder' }));
+    const immediate = runtime.defer({ immediate: true }, () => ({ kind: 'content' }));
+
+    expect(idle.children![0]!.kind).toBe('placeholder');
+    expect(timer.children![0]!.kind).toBe('fragment');
+    expect(immediate.kind).toBe('content');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(idle.children![0]!.kind).toBe('content');
+    expect(timer.children![0]!.kind).toBe('fragment');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(timer.children![0]!.kind).toBe('content');
+
+    expect(when.children![0]!.kind).toBe('placeholder');
+    ready.set(true);
+    expect(when.children![0]!.kind).toBe('content');
+    ready.set(false);
+    expect(when.children![0]!.kind).toBe('content');
+  });
+
+  it('cancels a pending trigger when the block is destroyed', async () => {
+    const { createGtplRenderRuntime } = await import('../rendering/gtpl-runtime.js');
+    const host = createHost();
+    const render = vi.fn(() => ({ kind: 'content' }));
+    const node = createGtplRenderRuntime(host).defer({ timer: 10 }, render);
+    host.destroy(node);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(render).not.toHaveBeenCalled();
+  });
+});

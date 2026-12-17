@@ -197,6 +197,8 @@ function lowerNodes(nodes: readonly GtplNode[]): UiNode[] {
       case 'if-block': return lowerIf(node);
       case 'for-block': return lowerFor(node);
       case 'switch-block': return lowerSwitch(node);
+      // Native backends create the deferred content directly.
+      case 'defer-block': return { kind: 'if', branches: [{ children: lowerNodes(node.children), span: node.span }], span: node.span };
       case 'let-declaration':
         return {
           kind: 'let',

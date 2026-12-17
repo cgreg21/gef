@@ -45,6 +45,12 @@ function collectExpressions(nodes: readonly GtplNode[], output: TemplateExpressi
       if (node.defaultCase) collectExpressions(node.defaultCase.children, output);
     } else if (node.kind === 'let-declaration' && node.parsedExpression) {
       output.push({ expression: node.parsedExpression, span: node.span });
+    } else if (node.kind === 'defer-block') {
+      if (node.trigger.kind === 'when' && node.trigger.parsedCondition) {
+        output.push({ expression: node.trigger.parsedCondition, span: node.trigger.conditionSpan ?? node.span });
+      }
+      collectExpressions(node.children, output);
+      collectExpressions(node.placeholder, output);
     }
   }
   return output;
@@ -65,6 +71,10 @@ function collectLocals(nodes: readonly GtplNode[], locals = new Set<string>()): 
         collectLocals(branch.children, locals);
       }
     } else if (node.kind === 'element') collectLocals(node.children, locals);
+    else if (node.kind === 'defer-block') {
+      collectLocals(node.children, locals);
+      collectLocals(node.placeholder, locals);
+    }
     else if (node.kind === 'switch-block') {
       for (const branch of node.cases) collectLocals(branch.children, locals);
       if (node.defaultCase) collectLocals(node.defaultCase.children, locals);
@@ -157,6 +167,7 @@ function checkSwitchExhaustiveness(nodes: readonly GtplNode[], contextType: stri
       } else if (node.kind === 'element') visit(node.children);
       else if (node.kind === 'if-block') for (const branch of node.branches) visit(branch.children);
       else if (node.kind === 'for-block') { visit(node.children); visit(node.empty); }
+      else if (node.kind === 'defer-block') { visit(node.children); visit(node.placeholder); }
     }
   };
   visit(nodes);

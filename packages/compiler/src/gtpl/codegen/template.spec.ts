@@ -343,3 +343,26 @@ describe('emitGtplTemplate', () => {
     expect(compact(output)).toContain('(Math.max)(ctx.count, 1)');
   });
 });
+
+describe('@defer', () => {
+  it('parses triggers and placeholders and emits runtime.defer', () => {
+    const parsed = parseGtpl([
+      '@defer { <GtkLabel label="idle" /> }',
+      '@defer (on immediate) { <GtkLabel label="now" /> }',
+      '@defer (on timer(2s)) { <GtkLabel label="later" /> } @placeholder { <GtkSpinner /> }',
+      '@defer (when ready) { <GtkLabel [label]="title" /> }',
+    ].join('\n'));
+    expect(parsed.diagnostics).toEqual([]);
+    const output = compact(emitGtplTemplate(lowerGtplStructuralDirectives(parsed.nodes).nodes, { componentMembers: ['ready', 'title'] }));
+    expect(output).toContain('runtime.defer({ idle: true }');
+    expect(output).toContain('runtime.defer({ immediate: true }');
+    expect(output).toContain('runtime.defer({ timer: 2000 }');
+    expect(output).toContain('runtime.element("GtkSpinner"');
+    expect(output).toContain('runtime.defer({ when: runtime.bind(() => ctx.ready) }');
+  });
+
+  it('rejects unknown triggers', () => {
+    const parsed = parseGtpl('@defer (on viewport) { <GtkLabel /> }');
+    expect(parsed.diagnostics.map((item) => item.code)).toContain('GTPL3301');
+  });
+});

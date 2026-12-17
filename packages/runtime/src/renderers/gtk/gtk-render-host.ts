@@ -852,6 +852,22 @@ export function createGtkRenderHost(
             if (!actor.attach) throw new Error('This GTK Grid widget does not support child placement.');
             nodes.forEach((node, index) => actor.attach!(node, index % gridColumns, Math.floor(index / gridColumns), 1, 1));
           }
+        } else if (child && name === 'GtkBox' && fragments.has(child)
+          && !bindings.some(([property]) => ['orientation', 'spacing', 'homogeneous'].includes(property))
+          && !readProperty(actor, 'homogeneous', options.api ?? 'gjs')
+          && readProperty(actor, 'orientation', options.api ?? 'gjs') === readProperty(child, 'orientation', options.api ?? 'gjs')
+          && readProperty(actor, 'spacing', options.api ?? 'gjs') === readProperty(child, 'spacing', options.api ?? 'gjs')) {
+          // A fragment laid out like its GtkBox parent adds nothing: move its widgets into
+          // the parent and drop the extra box (one widget less to measure and draw).
+          const nodes = children.get(child) ?? [];
+          for (const node of nodes) {
+            removeChild(child, node);
+            addChild(actor, node);
+          }
+          children.set(child, []);
+          fragments.delete(child);
+          disposeWidget(child, false);
+          children.set(actor, nodes);
         } else if (child) {
           addChild(actor, child);
           children.set(actor, [child]);

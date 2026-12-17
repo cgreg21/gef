@@ -72,6 +72,30 @@ La valeur liée est relue au clic : elle peut donc être réactive. Une valeur `
 
 `navigate(url, { replaceUrl: true })`, `back()` et `forward()` gèrent l'historique mémoire. Les gardes synchrones `canActivate` et `canDeactivate` peuvent refuser une transition sans modifier l'URL active ni l'historique. Les gardes asynchrones, les redirections, le lazy-loading et les stratégies d'URL externes ne sont pas encore pris en charge.
 
+## Deferred blocks and long lists
+
+```html
+@defer (on idle) {
+  <app-statistics />
+} @placeholder {
+  <GtkSpinner spinning="true" />
+}
+```
+
+`@defer` creates its content later, like Angular: `on idle` (default, next main-loop turn),
+`on immediate`, `on timer(500ms)` / `on timer(2s)`, or `when expression` (once it becomes
+truthy; later changes are ignored). The optional `@placeholder` is shown until then.
+`on viewport` and `on interaction` are not supported yet.
+
+`@for (item of items; track item.id; virtual)` creates only the visible rows with a
+`GtkListView` inside a `GtkScrolledWindow`: rows are created when they scroll into view and
+destroyed when they leave it, so a list of thousands of rows costs about as much as a screenful.
+Rows should not keep local state that must survive scrolling. The GNOME Shell renderer
+ignores `virtual` and renders every row.
+
+Template reference variables (`#name`) are read in the component with `viewChild('name')`
+or `viewChildren('name')` (see [reactivity](reactivity.md)).
+
 ## Classes and inline styles
 
 GTPL follows Angular's built-in class and style binding model. Static `class` values accept whitespace-separated names. `[class]` accepts a string, an array of names, or an object whose truthy entries enable their keys. Individual tokens can be controlled with `[class.active]="isActive"`; all sources are combined, so disabling one binding does not remove a class still enabled elsewhere.

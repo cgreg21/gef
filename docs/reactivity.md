@@ -74,6 +74,31 @@ export class CounterComponent {
   GEF lit `name()` et écrit `name.set($event)`.
 - Un membre de `@HostBinding` peut être un signal.
 
+## Données asynchrones et requêtes de vue
+
+```ts
+import { resource, viewChild, viewChildren } from 'gnome-extension-framework/runtime';
+
+export class UserComponent {
+  readonly id = input.required<string>();
+  readonly user = resource({
+    params: () => this.id(),                       // relancé quand id change
+    loader: ({ params, abortSignal }) => fetchUser(params, abortSignal),
+  });
+  readonly search = viewChild<Gtk.SearchEntry>('search');   // <GtkSearchEntry #search />
+  readonly rows = viewChildren<Gtk.Label>('row');
+}
+```
+
+- `resource()` expose `value()` (modifiable avec `set()`), `status()` (`idle`, `loading`,
+  `reloading`, `resolved`, `error`, `local`), `error()`, `isLoading()`, `hasValue()` et
+  `reload()`. Une réponse périmée est ignorée, et la requête précédente est annulée quand
+  `AbortController` existe. Une ressource déclarée dans un champ est détruite avec le composant.
+- `viewChild('name')` donne le widget (ou l'instance pour un composant) marqué `#name` dans
+  le template du composant, et `viewChildren('name')` tous ceux de ce nom. Ce sont des
+  signaux : ils suivent les blocs `@if` et `@for`. `viewChild.required('name')` lève une
+  erreur s'il ne trouve rien.
+
 ## Ne rien calculer pour ce qui est caché
 
 `gtkWidgetMapped(widget, scope)` et `clutterActorMapped(actor, scope)` donnent un signal vrai
@@ -86,6 +111,11 @@ watchLinuxSystemInfo(reader, scheduler, { intervalMilliseconds: 2000, onInfo, on
 ```
 
 Le même signal peut conditionner un `effect` coûteux ou une animation.
+
+`@defer` crée une partie du template plus tard (au premier tour de boucle libre, après un
+délai ou quand une condition devient vraie) et `@for (...; virtual)` ne crée que les lignes
+visibles d'une longue liste (voir le [langage GTPL](gtpl-language.md)). Avec 5000 lignes via
+Node-GTK, le montage passe de 1,2 s à 0,19 s et le tas JavaScript de 27 Mo à 3,2 Mo.
 
 Un effet qui n'a lu aucun signal (binding sur une constante ou un champ jamais modifié) ne
 peut plus se relancer : GEF libère alors sa fonction et ce qu'elle capture.

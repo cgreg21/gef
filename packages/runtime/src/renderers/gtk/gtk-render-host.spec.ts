@@ -949,7 +949,8 @@ describe('createGtkRenderHost', () => {
       () => host.text('empty parent'),
     ) as FakeWidget;
     const row = list.children[0] as FakeWidget;
-    const content = row.children[0] as FakeWidget;
+    // The fragment is laid out like its GtkBox parent, so its widgets are moved into the row.
+    const content = row;
     const conditional = content.children[0] as FakeWidget;
     const switched = content.children[1] as FakeWidget;
     const nested = content.children[2] as FakeWidget;
@@ -1387,5 +1388,15 @@ describe('createGtkRenderHost', () => {
   it('rejects unknown widget selectors', () => {
     const host = createGtkRenderHost(createGtk());
     expect(() => host.element('Unknown', {}, undefined)).toThrow(/Unknown GTK component/);
+  });
+
+  it('drops a fragment box only when it is laid out like its GtkBox parent', () => {
+    const host = createGtkRenderHost(createGtk());
+    const label = (text: string) => host.element('GtkLabel', { label: text }, undefined);
+    const same = host.element('GtkBox', {}, host.fragment([label('a'), label('b')])) as FakeWidget;
+    expect(same.children.map((child) => (child as FakeWidget).properties.label)).toEqual(['a', 'b']);
+    const vertical = host.element('GtkBox', { orientation: 1 }, host.fragment([label('a'), label('b')])) as FakeWidget;
+    expect(vertical.children).toHaveLength(1);
+    expect((vertical.children[0] as FakeWidget).children).toHaveLength(2);
   });
 });

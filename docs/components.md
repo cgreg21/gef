@@ -25,22 +25,43 @@ export class CounterComponent {
 }
 ```
 
-At build time, validate the template with `compileGtplComponent` and generate
-its render function. Register the decorated class with that generated
-function. GEF reads the selector, inputs, outputs and host bindings from the
-class metadata and creates the instance itself:
+`gef build` compiles the template ahead of time, as Angular's compiler does:
+it reads `template` or `templateUrl`, validates the template against every
+component of the project and writes the generated render function into the
+emitted class. Application code only imports TypeScript modules; there is no
+generated view module to import.
+
+### Standalone imports
+
+Like an Angular standalone component, a component lists the components,
+directives and pipes its template uses in `imports`:
 
 ```ts
-import { ComponentRegistry, type StActor } from 'gnome-extension-framework/runtime';
-import counterRender from './counter-render.js';
-
-const components = new ComponentRegistry<StActor>().registerType(
-  CounterComponent,
-  counterRender,
-);
+@Component({
+  selector: 'app-root',
+  templateUrl: './app.component.gtpl',
+  imports: [CounterComponent, TruncatePipe],
+})
+export class AppComponent {}
 ```
 
-Input bindings are assigned before `onInit` and reactive bindings stop updating when the component is destroyed; output subscriptions are
+Each imported component gets its own template scope built from its own
+`imports`. Application-wide registries (for example `createStUiRegistry()`)
+can still be passed to `bootstrapApplication` and act as a fallback.
+
+### Bootstrap
+
+`bootstrapApplication(AppComponent, { host, providers, router })` creates the
+root injector, mounts the root component and, when routes are configured, its
+router outlet. It returns `{ node, component, injector, router, destroy() }`:
+the platform entry point (`src/extension.ts` or `src/main.ts`) attaches `node`
+to the panel or window and calls `destroy()` on shutdown.
+
+Without `gef build`, a render function can still be passed explicitly to
+`ComponentRegistry.registerType(type, render)` or
+`mountDecoratedComponent(type, render, injector, host)`.
+
+Input bindings are assigned before `onInit` (or `ngOnInit`) and reactive bindings stop updating when the component is destroyed; output subscriptions are
 disconnected and emitters cleared when the component is destroyed. Component
 instances, child injectors and views share one deterministic lifetime.
 

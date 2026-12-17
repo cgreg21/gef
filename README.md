@@ -85,6 +85,8 @@ export class GreetingComponent {
 }
 ```
 
+Comme avec Angular, le code n'importe que des fichiers TypeScript : `gef build` compile le template de chaque composant dans sa classe (AOT), et `bootstrapApplication(AppComponent, appConfig)` démarre l'application.
+
 La syntaxe exacte des templates et les API disponibles sont décrites dans le guide des composants.
 
 ## Documentation
@@ -96,6 +98,7 @@ La syntaxe exacte des templates et les API disponibles sont décrites dans le gu
 - [Guide des composants UI](docs/ui-components.md)
 - [Layouts](docs/ui-layout.md)
 - [Architecture](docs/architecture.md)
+- [Alignement sur Angular](docs/angular-alignment.md)
 - [Conformité extensions.gnome.org](docs/ego-compliance.md)
 - [Configuration des releases npm](docs/npm-release.md)
 - [Roadmap](docs/roadmap.md)

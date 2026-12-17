@@ -108,14 +108,16 @@ browser or by the installed extension. A minimal template can look like:
 </StBox>
 ```
 
-Use the CLI to parse and validate it, then emit a JavaScript render module:
+Reference it from a component with `templateUrl` and build the project:
 
 ```sh
-gef check src/view.gtpl
-gef compile src/view.gtpl dist/view.js
+gef check src/app/app.component.gtpl
+gef build
 ```
 
-The compile command also writes a linked Source Map v3 file. See the
+`gef build` compiles every component template ahead of time into its class,
+like Angular, so your code only imports `.ts` files. `gef compile` remains
+available to emit a standalone render module with a Source Map v3 file. See the
 [GTPL language reference](gtpl-language.md) for bindings, control flow,
 expressions, scope rules and the current grammar.
 

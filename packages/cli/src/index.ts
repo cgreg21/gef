@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { access, readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { access, copyFile, readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +10,8 @@ import { runNew } from './commands/new.js';
 import { runDoctor } from './commands/doctor.js';
 import { runStyles } from './commands/styles.js';
 import { runWorkspaceCommand } from './commands/workspace.js';
+import { runBuild } from './commands/build.js';
+import type { TypeScriptProjectOptions, TypeScriptProjectResult } from '../../compiler/src/index.js';
 import { runEgoCheck } from './commands/ego-check.js';
 import { runWidgetCheck } from './commands/widget-check.js';
 import { runTemplateCommand } from './commands/template.js';
@@ -23,6 +25,10 @@ export interface CliIO {
   listFiles(path: string): Promise<string[]>;
   fileExists?(path: string): Promise<boolean>;
   run(command: string, args: readonly string[]): { status: number | null; output: string };
+  /** Copies a file byte for byte (assets). Falls back to readFile/writeFile when absent. */
+  copyFile?(source: string, target: string): Promise<void>;
+  /** TypeScript + AOT compiler used by `gef build`; replaceable in tests. */
+  compileTypeScript?(options: TypeScriptProjectOptions): TypeScriptProjectResult;
   stdout(message: string): void;
   stderr(message: string): void;
 }
@@ -55,6 +61,7 @@ const defaultIO: CliIO = {
     const result = spawnSync(executable, argv, { encoding: 'utf8' });
     return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}${result.error?.message ?? ''}` };
   },
+  copyFile: (source, target) => copyFile(source, target),
   stdout: (message) => process.stdout.write(`${message}\n`),
   stderr: (message) => process.stderr.write(`${message}\n`),
 };
@@ -69,7 +76,7 @@ Usage:
   gef styles <input.scss> [output.css]
   ${generationUsage.new}
   ${generationUsage.generate}
-  gef build
+  gef build [project]
   gef test
   gef package
   gef watch
@@ -86,7 +93,7 @@ Commands:
   styles     Compile SCSS and validate GNOME theme CSS compatibility.
   new        Create a Node-GTK application, GNOME Shell extension or g-os widget project.
   generate   Generate a component, directive, service or pipe.
-  build      Build the current project.
+  build      Build a gef.json project: TypeScript with AOT templates, styles and assets.
   test       Run the current project test suite.
   package    Package the current extension or native application for this host.
   watch      Rebuild and restage examples when source files change.
@@ -94,7 +101,7 @@ Commands:
   ego-check  Validate a staged extension against basic EGO requirements.
   widget-check Validate a g-os widget project or staged package (widget.json and files).
 
-Generated render modules receive the runtime and native renderer from the extension.`;
+Components only import TypeScript modules: gef build compiles their templates ahead of time.`;
 
 export async function runCli(args: readonly string[] = process.argv.slice(2), io: CliIO = defaultIO): Promise<number> {
   const [command, inputArg, outputArg] = args;
@@ -107,7 +114,8 @@ export async function runCli(args: readonly string[] = process.argv.slice(2), io
   if (command === 'widget-check') return runWidgetCheck(inputArg, io);
   if (command === 'doctor') return runDoctor(io);
 
-  if (command === 'build' || command === 'test' || command === 'package' || command === 'watch') {
+  if (command === 'build') return runBuild(args.slice(1), io);
+  if (command === 'test' || command === 'package' || command === 'watch') {
     return runWorkspaceCommand(command, io);
   }
 

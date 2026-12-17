@@ -5,6 +5,12 @@ import { createInjectable, type Provider, type Token } from '../di/injector.js';
 
 export class ComponentRegistry<Node> {
   readonly #entries: Array<{ selector: string; definition: ComponentDefinition<object, Node> }> = [];
+  readonly #parent: ComponentRegistry<Node> | undefined;
+
+  /** A parent registry is consulted when no selector matches here (standalone `imports` scopes). */
+  constructor(parent?: ComponentRegistry<Node>) {
+    this.#parent = parent;
+  }
 
   register<Instance>(selector: string, definition: ComponentDefinition<Instance, Node>): this {
     if (!selector.trim()) throw new TypeError('A component selector cannot be empty.');
@@ -48,6 +54,6 @@ export class ComponentRegistry<Node> {
       const attribute = /^\[([\w-]+)\]$/.exec(selector);
       return Boolean(attribute && attribute[1]! in attributes);
     });
-    return entry?.definition;
+    return entry?.definition ?? this.#parent?.match(element, attributes);
   }
 }

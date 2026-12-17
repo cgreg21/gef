@@ -7,10 +7,15 @@ import type { ComponentRegistry } from './component-registry.js';
 import { effect } from '../reactivity/signal.js';
 import type { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 import { getComponentMetadata } from '../../../shared/src/components/metadata.js';
+import { createStandaloneScope, getCompiledRender } from './standalone.js';
 
 export interface ComponentLifecycle {
   onInit?(): void;
   onDestroy?(): void;
+  /** Angular-compatible name for `onInit`. */
+  ngOnInit?(): void;
+  /** Angular-compatible name for `onDestroy`. */
+  ngOnDestroy?(): void;
 }
 
 export interface ComponentInput {
@@ -82,7 +87,9 @@ export function mountComponent<Instance, Node>(
     }
     if (isComponentLifecycle(instance)) {
       if (typeof instance.onDestroy === 'function') resources.add(() => instance.onDestroy?.());
+      if (typeof instance.ngOnDestroy === 'function') resources.add(() => instance.ngOnDestroy?.());
       if (typeof instance.onInit === 'function') instance.onInit();
+      if (typeof instance.ngOnInit === 'function') instance.ngOnInit();
     }
     const view = mountGtplTemplate(instance, definition.render, host, definition.pipes, definition.directives, injector, definition.components);
     resources.add(() => view.dispose());
@@ -126,22 +133,55 @@ export function mountComponent<Instance, Node>(
   }
 }
 
-/** Mounts a decorated component without repeating its @Component metadata. */
+type DecoratedComponentOptions<Instance, Node> = Omit<ComponentDefinition<Instance, Node>, 'create' | 'render' | 'inputs' | 'outputs' | 'hostBindings'>;
+
+/**
+ * Mounts a decorated component without repeating its @Component metadata.
+ *
+ * The render function is optional: by default the one emitted by the GEF AOT compiler
+ * (`gef build`) is used, and the template scope is built from the component's `imports`,
+ * with `options.components` / `directives` / `pipes` as application-wide fallbacks.
+ */
+export function mountDecoratedComponent<Instance, Node>(
+  type: new (...dependencies: any[]) => Instance,
+  parentInjector: Injector,
+  host: GtplRenderHost<Node>,
+  inputs?: Readonly<Record<string, unknown>>,
+  options?: DecoratedComponentOptions<Instance, Node>,
+): ComponentRef<Instance, Node>;
+/** @deprecated Pass no render function: `gef build` compiles the template into the component. */
 export function mountDecoratedComponent<Instance, Node>(
   type: new (...dependencies: any[]) => Instance,
   render: GtplRenderFunction<Instance, Node>,
   parentInjector: Injector,
   host: GtplRenderHost<Node>,
-  inputs: Readonly<Record<string, unknown>> = {},
-  options: Omit<ComponentDefinition<Instance, Node>, 'create' | 'render' | 'inputs' | 'outputs' | 'hostBindings'> = {},
+  inputs?: Readonly<Record<string, unknown>>,
+  options?: DecoratedComponentOptions<Instance, Node>,
+): ComponentRef<Instance, Node>;
+export function mountDecoratedComponent<Instance, Node>(
+  type: new (...dependencies: any[]) => Instance,
+  ...args: unknown[]
 ): ComponentRef<Instance, Node> {
+  const explicitRender = typeof args[0] === 'function' ? args.shift() as GtplRenderFunction<Instance, Node> : undefined;
+  const [parentInjector, host, inputs = {}, options = {}] = args as [
+    Injector, GtplRenderHost<Node>, Readonly<Record<string, unknown>> | undefined, DecoratedComponentOptions<Instance, Node> | undefined,
+  ];
   const metadata = getComponentMetadata(type);
   if (!metadata) throw new TypeError('Cannot mount a component without @Component metadata.');
+  const render = explicitRender ?? getCompiledRender<Instance, Node>(type, metadata);
+  const scope = metadata.imports.length > 0
+    ? createStandaloneScope<Node>(type, {
+      ...(options.components ? { components: options.components } : {}),
+      ...(options.directives ? { directives: options.directives } : {}),
+      ...(options.pipes ? { pipes: options.pipes } : {}),
+    })
+    : undefined;
   return mountComponent({
     inputs: metadata.inputBindings,
     outputs: metadata.outputBindings,
     hostBindings: metadata.hostBindings,
     ...options,
+    ...scope,
     providers: [...(metadata.providers as readonly Provider[]), ...(options.providers ?? [])],
     create: (injector) => createInjectable(type, injector, metadata.deps as readonly Token[]),
     render,
@@ -160,6 +200,6 @@ function isEventEmitter(value: unknown): value is EventEmitter<unknown> {
 
 function isComponentLifecycle(value: unknown): value is ComponentLifecycle {
   return typeof value === 'object' && value !== null
-    && (('onInit' in value && typeof value.onInit === 'function')
-      || ('onDestroy' in value && typeof value.onDestroy === 'function'));
+    && ['onInit', 'onDestroy', 'ngOnInit', 'ngOnDestroy'].some((name) =>
+      typeof (value as Record<string, unknown>)[name] === 'function');
 }

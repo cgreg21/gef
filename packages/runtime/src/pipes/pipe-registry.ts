@@ -19,6 +19,12 @@ export class PipeRegistry {
   readonly #pipes = new Map<string, PipeEntry>();
   #siteCaches = new WeakMap<object, Map<string | number, PipeCache>>();
   readonly #legacyCaches = new Map<string, PipeCache>();
+  readonly #parent: PipeRegistry | undefined;
+
+  /** A parent registry is consulted for names not registered here (standalone `imports` scopes). */
+  constructor(parent?: PipeRegistry) {
+    this.#parent = parent;
+  }
 
   register(name: string, pipe: RuntimePipe, pure = true): this {
     if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) throw new TypeError(`Invalid GEF pipe name "${name}".`);
@@ -66,13 +72,13 @@ export class PipeRegistry {
   }
 
   private getEntry(name: string): PipeEntry {
-    const entry = this.#pipes.get(name);
+    const entry = this.#pipes.get(name) ?? (this.#parent?.has(name) ? this.#parent.getEntry(name) : undefined);
     if (!entry) throw new Error(`No GEF pipe registered as "${name}".`);
     return entry;
   }
 
   has(name: string): boolean {
-    return this.#pipes.has(name);
+    return this.#pipes.has(name) || (this.#parent?.has(name) ?? false);
   }
 
   clear(): void {

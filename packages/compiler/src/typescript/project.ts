@@ -1,14 +1,23 @@
 import { dirname, resolve } from 'node:path';
 import * as ts from 'typescript';
+import { compileComponentsAot, type ComponentAotOptions } from './aot.js';
 
 export interface TypeScriptProjectOptions {
   configFilePath?: string;
   outDir?: string;
+  /**
+   * Ahead-of-time component compilation (default: enabled). Each `@Component` template is
+   * validated and compiled into the emitted class, as Angular's compiler does; pass `false`
+   * to emit plain TypeScript output.
+   */
+  aot?: boolean | ComponentAotOptions;
 }
 
 export interface TypeScriptProjectResult {
   success: boolean;
   emittedFiles: string[];
+  /** Number of component templates compiled ahead of time. */
+  compiledComponents?: number;
   diagnostics: readonly ts.Diagnostic[];
 }
 
@@ -50,14 +59,25 @@ export function compileTypeScriptProject(
     return { success: false, emittedFiles: [], diagnostics };
   }
 
+  const aot = options.aot === false
+    ? undefined
+    : compileComponentsAot(program, parsed.fileNames, options.aot === true || options.aot === undefined ? {} : options.aot);
+  if (aot && aot.diagnostics.length > 0) {
+    diagnostics.push(...aot.diagnostics);
+    if (aot.diagnostics.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)) {
+      return { success: false, emittedFiles: [], diagnostics };
+    }
+  }
+
   const emittedFiles: string[] = [];
   const emit = program.emit(undefined, (fileName, content) => {
     ts.sys.writeFile(fileName, content);
     emittedFiles.push(fileName);
-  });
+  }, undefined, false, aot ? { before: [aot.transformer] } : undefined);
   diagnostics.push(...emit.diagnostics);
 
   return {
+    ...(aot ? { compiledComponents: aot.components.length } : {}),
     success: !emit.emitSkipped
       && !diagnostics.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error),
     emittedFiles,

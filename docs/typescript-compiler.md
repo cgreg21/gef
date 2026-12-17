@@ -19,6 +19,10 @@ if (!result.success) {
 
 The compiler reads the project's `tsconfig.json`, performs TypeScript semantic checking, and emits JavaScript plus source maps. An optional `outDir` overrides the configured output directory. Type errors prevent output emission.
 
+### Ahead-of-time component compilation
+
+By default (`aot: true`), `compileTypeScriptProject` also compiles every `@Component` of the program, as Angular's `ngtsc` does: it reads `template` or `templateUrl` (relative to the declaring file), validates the template against the selectors, inputs and outputs of every component of the project, with the public and protected members of the class (inherited ones included), and adds the generated render function to the emitted `@Component({...})` call as the compiler-private `ɵrender` option. Template errors are reported as TypeScript diagnostics on the template file and prevent emission. `compiledComponents` in the result counts compiled templates. Pass `aot: false` to emit plain TypeScript output. `compileComponentsAot(program, rootFileNames, options)` exposes the same step for custom pipelines.
+
 ## Native compilation status
 
 `compileTypeScriptProject` emits JavaScript, not machine code. GEF also provides a renderer-neutral UI IR and an experimental static GTK4 Rust backend, exposed through `gef compile-native`. That backend compiles GTPL views; it does not translate TypeScript application logic or provide runtime bindings. Standard GEF applications use separate platform runtimes: GJS for GNOME Shell and Node-GTK for desktop GTK. GNOME Shell extensions must continue to emit JavaScript compatible with GJS; they cannot be replaced by standalone ELF binaries inside the shell process.

@@ -9,6 +9,12 @@ export interface MatchedDirective<Node> {
 /** Small explicit selector registry; supports element, attribute and class selectors. */
 export class DirectiveRegistry<Node> {
   readonly #entries: Array<{ selector: string; definition: DirectiveDefinition<object, Node> }> = [];
+  readonly #parent: DirectiveRegistry<Node> | undefined;
+
+  /** Directives of a parent registry also apply (standalone `imports` scopes). */
+  constructor(parent?: DirectiveRegistry<Node>) {
+    this.#parent = parent;
+  }
 
   register<Instance extends object>(selector: string, definition: DirectiveDefinition<Instance, Node>): this {
     if (!selector.trim()) throw new TypeError('A directive selector cannot be empty.');
@@ -48,9 +54,10 @@ export class DirectiveRegistry<Node> {
   }
 
   match(element: string, attributes: Readonly<Record<string, unknown>>): readonly MatchedDirective<Node>[] {
-    return this.#entries
+    const own = this.#entries
       .filter(({ selector }) => matchesSelector(selector, element, attributes))
       .map(({ definition }) => ({ definition, inputs: attributes }));
+    return this.#parent ? [...this.#parent.match(element, attributes), ...own] : own;
   }
 }
 

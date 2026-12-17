@@ -3,6 +3,19 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## Unreleased
+
+Angular-aligned build and application structure ([analysis](docs/angular-alignment.md)):
+
+- Ahead-of-time component compilation: `gef build` and `compileTypeScriptProject` compile each `@Component` template (`template` or `templateUrl`) into the emitted class, validated against every component of the project. Application code only imports TypeScript modules; generated `*.view.js` modules are no longer needed.
+- `gef build [project]` is an integrated builder driven by `gef.json` (`tsConfig`, `outputPath`, `styles`, `assets`), like `ng build`. Without `gef.json` it still runs `npm run build`.
+- `@Component({ imports: [...] })` declares the standalone template scope (components, directives, pipes).
+- `bootstrapApplication(AppComponent, { host, providers, router })` mounts the root component and its router outlet and returns an `ApplicationRef`.
+- `mountDecoratedComponent(type, injector, host)` and `defineGosWidget({ component })` use the compiled template when no render function is passed.
+- `ngOnInit` and `ngOnDestroy` are called alongside `onInit` and `onDestroy`.
+- `gef new` projects build with `gef build`, export `AppComponent` by name and bootstrap with `bootstrapApplication`; `gef generate component` creates a `<name>/<name>.component.ts|gtpl` folder with an `app-` selector.
+- Fix: pipes in compiled templates failed at runtime with "Invalid GTPL pipe expression site" because the runtime only accepted numeric site ids.
+
 ## 0.1.0-alpha.5 - 2026-12-16
 
 - Dependency injection in decorated components ([guide](docs/components.md#dependency-injection)): `@Component({ providers, deps })` registers component-scoped providers and resolves constructor arguments; `inject(token)` works in constructors and field initializers of components, class providers and factories. `defineGosWidget` accepts `providers`, and `inject(GOS_WIDGET_CONTEXT)` gives the widget context anywhere in a widget.

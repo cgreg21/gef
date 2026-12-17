@@ -41,7 +41,7 @@ GNOME Shell n'accepte pas de sous-menu dans un sous-menu : la liste est alors re
 
 ```ts
 forEachShellMonitor(Main.layoutManager, (monitor, monitorScope) => {
-  const dock = mountDecoratedComponent(DockComponent, renderDock, injector, host, { monitor });
+  const dock = mountDecoratedComponent(DockComponent, injector, host, { monitor });
   monitorScope.add(() => dock.destroy());
   addShellChrome(Main.layoutManager, dock.view.node, { affectsStruts: true, trackFullscreen: true }, monitorScope);
 }, scope);

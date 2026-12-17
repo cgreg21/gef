@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import type { CliIO } from '../index.js';
 import { validateWorkspaceConfig } from '../validation.js';
 
-type WorkspaceCommand = 'build' | 'test' | 'package' | 'watch';
+type WorkspaceCommand = 'test' | 'package' | 'watch';
 
 export async function runWorkspaceCommand(
   command: WorkspaceCommand,
@@ -19,8 +19,7 @@ export async function runWorkspaceCommand(
   }
 
   let scripts: string[][];
-  if (command === 'build') scripts = [['build']];
-  else if (command === 'test') scripts = [['test']];
+  if (command === 'test') scripts = [['test']];
   else if (command === 'watch') scripts = [['dev:watch']];
   else {
     try {

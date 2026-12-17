@@ -24,14 +24,18 @@ export async function runGenerate(
     const { dryRun, force } = options;
     const directory = resolve(options.directory ?? '.');
     const files: Readonly<Record<string, string>> = type === 'component' ? {
-      [`${fileName}.ts`]: `import { Component, Input } from 'gnome-extension-framework/runtime';
+      [`${fileName}/${fileName}.component.ts`]: `import { Component, Input } from 'gnome-extension-framework/runtime';
 
-@Component({ selector: '${fileName}', templateUrl: './${fileName}.gtpl' })
+@Component({
+  selector: 'app-${fileName}',
+  templateUrl: './${fileName}.component.gtpl',
+  imports: [],
+})
 export class ${className} {
   @Input() title = '${className}';
 }
 `,
-      [`${fileName}.gtpl`]: `<StBox>
+      [`${fileName}/${fileName}.component.gtpl`]: `<StBox>
   <StLabel>{{ title }}</StLabel>
 </StBox>
 `,

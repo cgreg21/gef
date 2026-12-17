@@ -11,6 +11,7 @@ class ButtonComponent {
 describe('component declaration API', () => {
   it('collects decorator metadata for template validation', () => {
     expect(getComponentMetadata(ButtonComponent)).toEqual({
+      imports: [],
       providers: [],
       deps: [],
       selector: 'GefButton', template: '<button>{{ label }}</button>',

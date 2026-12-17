@@ -52,7 +52,7 @@ npm run build
 
 The generator also writes `gef.json`, which records the project under `projects` and sets `projectType` to `extension`. It creates `metadata.json`, a `src/extension.ts` GJS adapter, a decorated `src/app/app.component.ts`, its GTPL template, minimal GJS declarations, TypeScript configuration, package scripts and an EGO packaging script. The adapter mounts the root component in `enable()` and disposes its view, component and injector in `disable()`.
 
-The generated project declares the framework dependency as `^0.1.0-alpha.5`. The generated UUID is a placeholder (`hello-world@example.com`). Replace it with a stable UUID you control before packaging. Update the extension name, description and supported Shell versions in `metadata.json` as appropriate. Do not claim compatibility with a Shell version you have not tested.
+The generated project declares the framework dependency as `^0.1.0-alpha.6`. The generated UUID is a placeholder (`hello-world@example.com`). Replace it with a stable UUID you control before packaging. Update the extension name, description and supported Shell versions in `metadata.json` as appropriate. Do not claim compatibility with a Shell version you have not tested.
 
 ### Create a Node-GTK application
 
@@ -108,14 +108,16 @@ browser or by the installed extension. A minimal template can look like:
 </StBox>
 ```
 
-Use the CLI to parse and validate it, then emit a JavaScript render module:
+Reference it from a component with `templateUrl` and build the project:
 
 ```sh
-gef check src/view.gtpl
-gef compile src/view.gtpl dist/view.js
+gef check src/app/app.component.gtpl
+gef build
 ```
 
-The compile command also writes a linked Source Map v3 file. See the
+`gef build` compiles every component template ahead of time into its class,
+like Angular, so your code only imports `.ts` files. `gef compile` remains
+available to emit a standalone render module with a Source Map v3 file. See the
 [GTPL language reference](gtpl-language.md) for bindings, control flow,
 expressions, scope rules and the current grammar.
 

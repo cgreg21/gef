@@ -19,25 +19,18 @@ try {
   await symlink(repository, join(project, 'node_modules', 'gnome-extension-framework'), 'junction');
   await symlink(resolve(repository, 'node_modules/node-gtk'), join(project, 'node_modules', 'node-gtk'), 'junction');
 
-  const template = join(project, 'src/app/app.component.gtpl');
-  const compiled = join(project, 'src/app/app.component.view.js');
-  assert.equal(await runCli(['compile', template, compiled]), 0);
-
-  const typecheck = spawnSync(process.execPath, [
-    resolve(repository, 'node_modules/typescript/bin/tsc'),
-    '-p',
-    'tsconfig.json',
+  // `gef build` compiles TypeScript and the component templates ahead of time.
+  const build = spawnSync(process.execPath, [
+    resolve(repository, 'dist/cli/src/index.js'),
+    'build',
   ], { cwd: project, encoding: 'utf8' });
-  assert.equal(typecheck.status, 0, typecheck.stdout + typecheck.stderr);
+  assert.equal(build.status, 0, build.stdout + build.stderr);
 
   Gtk.init();
-  const [{ default: AppComponent }, { default: renderApp }] = await Promise.all([
-    import(pathToFileURL(join(project, 'dist/app/app.component.js')).href),
-    import(pathToFileURL(join(project, 'dist/app/app.component.view.js')).href),
-  ]);
+  const { AppComponent } = await import(pathToFileURL(join(project, 'dist/app/app.component.js')).href);
   const injector = new Injector();
   const host = createGtkRenderHost(Gtk, { api: 'node-gtk' });
-  const component = mountDecoratedComponent(AppComponent, renderApp, injector, host);
+  const component = mountDecoratedComponent(AppComponent, injector, host);
 
   try {
     assert.equal(component.view.node.label, 'Hello from GEF and node-gtk!');

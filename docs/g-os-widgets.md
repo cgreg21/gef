@@ -32,12 +32,11 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import { defineGosWidget } from 'gnome-extension-framework/runtime';
 import { createStUiRegistry } from 'gnome-extension-framework/ui';
-import WidgetComponent from './app/widget.component.js';
-import renderWidget from './app/widget.component.view.js';
+import { WidgetComponent } from './app/widget.component.js';
 
+// The widget template is compiled into WidgetComponent by `gef build`.
 export const create = defineGosWidget({
   component: WidgetComponent,
-  render: renderWidget,
   St,
   clutter: Clutter,
   components: createStUiRegistry,
@@ -87,7 +86,7 @@ export default class WidgetComponent {
   @Input() context!: GosWidgetContext<WidgetConfig, WidgetState>;
   readonly time = signal('');
 
-  onInit(): void {
+  ngOnInit(): void {
     const update = () => this.time.set(this.context.api.clockTimeText());
     this.context.api.watchClock(update); // déconnecté par g-os à la destruction
     update();

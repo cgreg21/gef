@@ -124,9 +124,11 @@ and `preview.svg`. Widget ids are limited to 64 characters. See
 
 ### `gef generate component <Name> [directory] [--dry-run] [--force]`
 
-Generates a TypeScript component class and a matching GTPL template. The name
-must be PascalCase and start with an uppercase letter. The directory defaults
-to the current directory.
+Generates a component folder, like `ng generate component`:
+`<name>/<name>.component.ts` and `<name>/<name>.component.gtpl`, with an
+`app-<name>` selector and an empty standalone `imports` list. The name must be
+PascalCase and start with an uppercase letter. The directory defaults to the
+current directory.
 
 ```sh
 gef generate component UserCard src/components
@@ -134,7 +136,8 @@ gef generate component UserCard src/components --dry-run --force
 ```
 
 The generated component has a `@Component` selector, a `@Input() title`
-property and a template that interpolates `title`.
+property and a template that interpolates `title`. Add it to the `imports` of
+the component that uses it.
 
 Other Angular-style artifacts are generated with the same command family:
 
@@ -151,11 +154,38 @@ plain classes so dependency construction stays explicit. Pipes use
 Names are PascalCase; the matching class suffix is added when omitted.
 The directory defaults to the current directory.
 
-### `gef build`
+### `gef build [project]`
 
-Runs the current project's `npm run build` script. The command does not
-invent a build configuration for the project; configure the script in the
-project's `package.json`.
+Integrated builder, the counterpart of `ng build`. It reads `gef.json`, selects
+the named project (default: `defaultProject`) and:
+
+1. compiles TypeScript with the project's `tsConfig` (default `tsconfig.json`)
+   into `outputPath`, compiling every `@Component` template ahead of time into
+   its class (template errors stop the build, as in Angular);
+2. compiles each global stylesheet listed in `styles` (`.scss`, `.sass` or
+   `.css`) to `<outputPath>/<name>.css` and validates it;
+3. copies each file or folder listed in `assets` into `outputPath`.
+
+```json
+{
+  "version": 1,
+  "defaultProject": "my-app",
+  "projects": {
+    "my-app": {
+      "projectType": "application",
+      "root": ".",
+      "sourceRoot": "src",
+      "entryPoint": "src/main.ts",
+      "outputPath": "dist",
+      "tsConfig": "tsconfig.json",
+      "styles": ["src/styles.scss"],
+      "assets": ["src/assets"]
+    }
+  }
+}
+```
+
+Without `gef.json` (for example in the GEF repository), it runs `npm run build`.
 
 ### `gef test`
 

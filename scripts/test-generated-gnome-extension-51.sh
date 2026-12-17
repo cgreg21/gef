@@ -10,7 +10,7 @@ if [[ ! -f "$archive" ]]; then
 fi
 
 archive_entries="$(unzip -Z1 "$archive")"
-for required in extension.js metadata.json app/app.component.view.js runtime/src/index.js ui/src/index.js shared/src/events/event-emitter.js; do
+for required in extension.js metadata.json app/app.component.js runtime/src/index.js ui/src/index.js shared/src/events/event-emitter.js; do
   if ! grep -Fxq "$required" <<< "$archive_entries"; then
     echo "Generated GNOME extension archive is missing required file: $required" >&2
     echo "Archive entries:" >&2

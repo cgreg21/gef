@@ -173,11 +173,12 @@ describe('GEF CLI', () => {
     const extension = writes.find((item) => item.path.endsWith(join('src', 'extension.ts')))?.content ?? '';
     expect(extension).toContain('override enable(): void');
     expect(extension).toContain('Main.panel.addToStatusArea');
-    expect(extension).toContain('mountDecoratedComponent(AppComponent, renderApp, injector, host, {}, { components: createStUiRegistry() })');
+    expect(extension).toContain('bootstrapApplication(AppComponent, { ...appConfig, host, components: createStUiRegistry() })');
+    expect(extension).not.toContain('.view.js');
     expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui';");
     expect(extension).not.toContain('node-gtk');
     const projectPackage = JSON.parse(writes.find((item) => item.path.endsWith('package.json'))?.content ?? '{}') as { dependencies?: Record<string, string> };
-    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.5');
+    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.6');
     const config = JSON.parse(writes.find((item) => item.path.endsWith('gef.json'))?.content ?? '{}') as { projects: Record<string, { projectType: string }> };
     expect(config.projects['hello-world']).toMatchObject({ projectType: 'extension', sourceRoot: 'src', entryPoint: 'src/extension.ts' });
     expect(writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.gtpl')))?.content).toContain('<GefButton');
@@ -203,12 +204,12 @@ describe('GEF CLI', () => {
     expect(app).toContain("import Gtk from 'gi:Gtk-4.0'");
     expect(app).toContain("import Adw from 'gi:Adw-1'");
     expect(app).toContain("createGtkRenderHost(Gtk, { api: 'node-gtk' })");
-    expect(app).toContain('mountDecoratedComponent(AppComponent, renderApp, injector, host)');
+    expect(app).toContain('bootstrapApplication(AppComponent, { ...appConfig, host: createGtkRenderHost(Gtk');
     expect(app).not.toContain('getComponentMetadata');
-    expect(app).toContain('new Injector()');
-    expect(app).toContain('app.run([])');
+    expect(app).not.toContain('.view.js');
+    expect(app).toContain('application.run([])');
     const component = writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.ts')))?.content ?? '';
-    expect(component).toContain("@Component({ selector: 'app-root'");
+    expect(component).toContain("selector: 'app-root'");
     expect(component).toContain("templateUrl: './app.component.gtpl'");
     const template = writes.find((item) => item.path.endsWith(join('src', 'app', 'app.component.gtpl')))?.content ?? '';
     expect(template).toContain('<GtkLabel label="Hello from GEF and node-gtk!" />');
@@ -218,8 +219,8 @@ describe('GEF CLI', () => {
       bundle?: { name: string; id: string; entry: string; gtk: number };
     };
     expect(projectPackage.dependencies?.['node-gtk']).toBe('^4.1.1');
-    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.5');
-    expect(projectPackage.scripts?.build).toContain('gef compile src/app/app.component.gtpl');
+    expect(projectPackage.dependencies?.['gnome-extension-framework']).toBe('^0.1.0-alpha.6');
+    expect(projectPackage.scripts?.build).toBe('gef build');
     expect(projectPackage.scripts?.start).toContain('--import node-gtk/register');
     expect(projectPackage.scripts?.package).toBe('npm run build && node scripts/package.mjs');
     expect(writes.find((item) => item.path.endsWith(join('scripts', 'package.mjs')))?.content).toContain("gnome-extension-framework/scripts/package-app.mjs");
@@ -248,7 +249,7 @@ describe('GEF CLI', () => {
     }
   });
 
-  it('runs workspace build, test and watch scripts', async () => {
+  it('runs npm build, test and watch scripts without gef.json', async () => {
     for (const command of ['build', 'test', 'watch'] as const) {
       const base = createIO('');
       expect(await runCli([command], base.io)).toBe(0);
@@ -283,7 +284,7 @@ describe('GEF CLI', () => {
 
   it.each([
     [['new', 'planned-project', '--type', 'application'], 'application project', 'package.json', 'gef.json'],
-    [['generate', 'component', 'UserCard'], 'component UserCard', 'user-card.ts', 'user-card.gtpl'],
+    [['generate', 'component', 'UserCard'], 'component UserCard', join('user-card', 'user-card.component.ts'), join('user-card', 'user-card.component.gtpl')],
   ] as const)('previews creates and overwrites without reporting success or writing: %j', async (command, title, existing, missing) => {
     const base = createIO('');
     const directory = 'output with spaces';
@@ -306,7 +307,7 @@ describe('GEF CLI', () => {
 
   it('replaces existing component files with force', async () => {
     const base = createIO('');
-    const io: CliIO = { ...base.io, fileExists: async (path) => path.endsWith('user-card.ts') };
+    const io: CliIO = { ...base.io, fileExists: async (path) => path.endsWith('user-card.component.ts') };
     expect(await runCli(['generate', 'component', 'UserCard', 'src/components', '--force'], io)).toBe(0);
     expect(base.writes).toHaveLength(2);
   });
@@ -322,7 +323,7 @@ describe('GEF CLI', () => {
 
   it('refuses to overwrite existing generated files before creating directories', async () => {
     const base = createIO('');
-    const io: CliIO = { ...base.io, fileExists: async (path) => path.endsWith('user-card.gtpl') };
+    const io: CliIO = { ...base.io, fileExists: async (path) => path.endsWith('user-card.component.gtpl') };
     expect(await runCli(['generate', 'component', 'UserCard', 'src/components'], io)).toBe(2);
     expect(base.writes).toHaveLength(0);
     expect(base.directories).toHaveLength(0);
@@ -332,12 +333,13 @@ describe('GEF CLI', () => {
   it('generates a component class and template', async () => {
     const { io, writes } = createIO('');
     expect(await runCli(['generate', 'component', 'UserCard', 'src/components'], io)).toBe(0);
-    expect(writes.map((item) => item.path)).toEqual(expect.arrayContaining([expect.stringContaining('user-card.ts'), expect.stringContaining('user-card.gtpl')]));
-    const component = writes.find((item) => item.path.endsWith('user-card.ts'))?.content ?? '';
-    const template = writes.find((item) => item.path.endsWith('user-card.gtpl'))?.content ?? '';
+    expect(writes.map((item) => item.path)).toEqual(expect.arrayContaining([expect.stringContaining(join('user-card', 'user-card.component.ts')), expect.stringContaining(join('user-card', 'user-card.component.gtpl'))]));
+    const component = writes.find((item) => item.path.endsWith('user-card.component.ts'))?.content ?? '';
+    const template = writes.find((item) => item.path.endsWith('user-card.component.gtpl'))?.content ?? '';
     expect(component).toContain("import { Component, Input } from 'gnome-extension-framework/runtime'");
-    expect(component).toContain("templateUrl: './user-card.gtpl'");
-    expect(component).toContain("selector: 'user-card'");
+    expect(component).toContain("templateUrl: './user-card.component.gtpl'");
+    expect(component).toContain("selector: 'app-user-card'");
+    expect(component).toContain('imports: []');
     expect(component).toContain('export class UserCard');
     expect(component).toContain("@Input() title = 'UserCard'");
     expect(template).toContain('<StLabel>{{ title }}</StLabel>');
@@ -761,9 +763,60 @@ describe('GEF CLI', () => {
     const config = JSON.stringify({ version: 1, projects: {
       demo: { projectType: 'extension', root: '.', sourceRoot: 'src', entryPoint: 'src/extension.ts', outputPath: 'dist' },
     } });
-    const io: CliIO = { ...base.io, readFile: async (path) => path.endsWith('gef.json') ? config : '' };
+    const compiled: unknown[] = [];
+    const io: CliIO = {
+      ...base.io,
+      readFile: async (path) => path.endsWith('gef.json') ? config : '',
+      compileTypeScript: (options) => { compiled.push(options); return { success: true, emittedFiles: ['dist/main.js'], compiledComponents: 1, diagnostics: [] }; },
+    };
     expect(await runCli(['build'], io)).toBe(0);
-    expect(base.commands).toEqual([{ command: 'npm', args: ['run', 'build'] }]);
+    expect(base.commands).toEqual([]);
+    expect(compiled).toEqual([{ configFilePath: resolve('tsconfig.json'), outDir: resolve('dist'), aot: true }]);
+    expect(base.output.join('\n')).toContain('1 component templates compiled (AOT)');
+  });
+
+  it('builds styles and assets declared in gef.json, like the Angular application builder', async () => {
+    const base = createIO('');
+    const config = JSON.stringify({ version: 1, defaultProject: 'demo', projects: {
+      demo: { projectType: 'application', root: '.', sourceRoot: 'src', entryPoint: 'src/main.ts', outputPath: 'dist', tsConfig: 'tsconfig.app.json', styles: ['src/styles.scss'], assets: ['src/assets'] },
+    } });
+    const copies: Array<[string, string]> = [];
+    const compiled: Array<{ configFilePath?: string }> = [];
+    const io: CliIO = {
+      ...base.io,
+      readFile: async (path) => path.endsWith('gef.json') ? config : '.app { color: red; }\n',
+      listFiles: async (path) => path === resolve('src/assets') ? [resolve('src/assets/icon.svg')] : [],
+      copyFile: async (source, target) => { copies.push([source, target]); },
+      compileTypeScript: (options) => { compiled.push(options); return { success: true, emittedFiles: [], diagnostics: [] }; },
+    };
+    expect(await runCli(['build', 'demo'], io)).toBe(0);
+    expect(compiled[0]?.configFilePath).toBe(resolve('tsconfig.app.json'));
+    expect(base.commands).toEqual([{ command: 'npx', args: ['sass', '--no-source-map', resolve('src/styles.scss'), resolve('dist/styles.css')] }]);
+    expect(copies).toEqual([[resolve('src/assets/icon.svg'), resolve('dist/assets/icon.svg')]]);
+  });
+
+  it('stops the build on TypeScript or template errors', async () => {
+    const base = createIO('');
+    const config = JSON.stringify({ version: 1, projects: {
+      demo: { projectType: 'extension', root: '.', sourceRoot: 'src', entryPoint: 'src/extension.ts', outputPath: 'dist' },
+    } });
+    const io: CliIO = {
+      ...base.io,
+      readFile: async (path) => path.endsWith('gef.json') ? config : '',
+      compileTypeScript: () => ({ success: false, emittedFiles: [], diagnostics: [{ category: 1, code: 99002, file: undefined, start: undefined, length: undefined, messageText: 'GTPL4103: bad output' }] }),
+    };
+    expect(await runCli(['build'], io)).toBe(1);
+    expect(base.errors.join('\n')).toContain('GTPL4103: bad output');
+  });
+
+  it('rejects an unknown build project', async () => {
+    const base = createIO('');
+    const config = JSON.stringify({ version: 1, projects: {
+      demo: { projectType: 'extension', root: '.', sourceRoot: 'src', entryPoint: 'src/extension.ts', outputPath: 'dist' },
+    } });
+    const io: CliIO = { ...base.io, readFile: async (path) => path.endsWith('gef.json') ? config : '' };
+    expect(await runCli(['build', 'other'], io)).toBe(2);
+    expect(base.errors[0]).toContain('Unknown project "other"');
   });
 
   it('runs the build command', async () => {

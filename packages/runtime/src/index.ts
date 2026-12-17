@@ -38,3 +38,5 @@ export * from './platform/gnome-shell.js';
 export * from './router/router.js';
 export * from './widgets/gos-widget-manifest.js';
 export * from './widgets/gos-widget.js';
+export * from './components/standalone.js';
+export * from './application/bootstrap.js';

@@ -140,10 +140,10 @@ export function createGtplRenderRuntime<Node>(
   };
   const pipe = (nameOrSite: string | object, valueOrSiteId: unknown, ...args: unknown[]): unknown => {
     if (typeof nameOrSite === 'string') return pipes.transform(nameOrSite, valueOrSiteId, ...args);
-    if (typeof valueOrSiteId !== 'number' || typeof args[0] !== 'string') {
+    if ((typeof valueOrSiteId !== 'number' && typeof valueOrSiteId !== 'string') || typeof args[0] !== 'string') {
       throw new TypeError('Invalid GTPL pipe expression site.');
     }
-    return pipes.transformAt(nameOrSite, valueOrSiteId, args[0], args[1], ...args.slice(2));
+    return pipes.transformAt(nameOrSite, valueOrSiteId as string | number, args[0], args[1], ...args.slice(2));
   };
   return {
     pipe,

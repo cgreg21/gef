@@ -124,8 +124,11 @@ export const GOS_WIDGET_CONTEXT = new InjectionToken<GosWidgetContext>('GOS_WIDG
 export interface GosWidgetDefinition<Instance> {
   /** The decorated root component. Declared inputs among `context`, `config`, `target`, `square` and `iconSize` are set. */
   readonly component: new (...dependencies: any[]) => Instance;
-  /** Render function compiled from the component template by `gef compile`. */
-  readonly render: GtplRenderFunction<Instance, StActor>;
+  /**
+   * Optional render function. By default the template compiled into the component by
+   * `gef build` (AOT) is used, so the widget entry point only imports TypeScript modules.
+   */
+  readonly render?: GtplRenderFunction<Instance, StActor>;
   /** `gi://St`, imported by the widget entry point. */
   readonly St: StNamespace;
   /** `gi://Clutter`, needed by wrapping or weighted Flex and text areas. */
@@ -155,7 +158,7 @@ const sameState = (left: GosWidgetState, right: GosWidgetState) => {
  * Turns a GEF component into a g-os widget `create(context)` function:
  *
  * ```ts
- * export const create = defineGosWidget({ component: ClockWidget, render, St, components: createStUiRegistry });
+ * export const create = defineGosWidget({ component: ClockWidget, St, components: createStUiRegistry });
  * ```
  */
 export function defineGosWidget<Instance>(definition: GosWidgetDefinition<Instance>): (raw: GosWidgetRawContext) => GosWidgetResult {
@@ -216,13 +219,17 @@ export function defineGosWidget<Instance>(definition: GosWidgetDefinition<Instan
         ...(definition.popupMenu ? { popupMenu: definition.popupMenu } : {}),
       });
       const components = typeof definition.components === 'function' ? definition.components() : definition.components;
-      const component = mountDecoratedComponent(definition.component, definition.render, injector, host, {
+      const inputs = {
         context,
         config: context.config,
         target: context.target,
         square: context.square,
         iconSize: context.iconSize,
-      }, components ? { components } : {});
+      };
+      const options = components ? { components } : {};
+      const component = definition.render
+        ? mountDecoratedComponent(definition.component, definition.render, injector, host, inputs, options)
+        : mountDecoratedComponent(definition.component, injector, host, inputs, options);
       scope.add(() => component.destroy());
       const actor = component.view.node;
       const dragHandle = definition.dragHandle?.(actor, component.instance) ?? actor;

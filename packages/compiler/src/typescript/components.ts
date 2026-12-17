@@ -96,7 +96,8 @@ function collectBindings(
   return bindings;
 }
 
-function discoverComponent(
+/** Reads the static @Component descriptor of one class declaration, or undefined when it is not a component. */
+export function describeComponentDeclaration(
   declaration: ts.ClassDeclaration,
   sourceFile: ts.SourceFile,
   diagnostics: ts.Diagnostic[],
@@ -176,7 +177,7 @@ export function discoverTypeScriptComponents(
     if (sourceFile.isDeclarationFile || !parsed.fileNames.includes(sourceFile.fileName)) continue;
     const visit = (node: ts.Node): void => {
       if (ts.isClassDeclaration(node)) {
-        const component = discoverComponent(node, sourceFile, diagnostics);
+        const component = describeComponentDeclaration(node, sourceFile, diagnostics);
         if (component) components.push(component);
       }
       ts.forEachChild(node, visit);

@@ -26,15 +26,10 @@ describe('generated project smoke tests', () => {
       const generatedPackage = JSON.parse(await readFile(join(project, 'package.json'), 'utf8')) as {
         scripts: { build: string };
       };
-      expect(generatedPackage.scripts.build).toContain('gef compile-ts --project tsconfig.json');
+      expect(generatedPackage.scripts.build).toBe('gef build');
 
       const template = join(project, 'src/app/app.component.gtpl');
       expect(await runCli(['check', template])).toBe(0);
-      const compiled = join(project, 'src/app/app.component.view.js');
-      expect(await runCli(['compile', template, compiled])).toBe(0);
-      const renderSource = await readFile(compiled, 'utf8');
-      const renderModule = await import(`data:text/javascript;base64,${Buffer.from(renderSource).toString('base64')}`) as { default: unknown };
-      expect(typeof renderModule.default).toBe('function');
 
       const sourceFiles = async (directory: string): Promise<string[]> => {
         const entries = await readdir(directory, { withFileTypes: true });
@@ -61,9 +56,10 @@ describe('generated project smoke tests', () => {
 
       if (projectType === 'extension') {
         const config = await readFile(join(project, 'src/app/app.config.ts'), 'utf8');
-        expect(config).toContain('ApplicationRouterConfig<StActor>');
+        expect(config).toContain("satisfies Omit<ApplicationConfig<StActor>, 'host'>");
         const extension = await readFile(join(project, 'src/extension.ts'), 'utf8');
-        expect(extension).toContain('renderRouterOutlet');
+        expect(extension).toContain('bootstrapApplication(AppComponent, { ...appConfig, host, components: createStUiRegistry() })');
+        expect(extension).not.toContain('.view.js');
         expect(extension).toContain("import St from 'gi://St'");
         const gjsDeclarations = await readFile(join(project, 'src/gjs.d.ts'), 'utf8');
         expect(gjsDeclarations).toContain("declare module 'gi://Gio'");
@@ -73,13 +69,11 @@ describe('generated project smoke tests', () => {
         expect(extension).toContain("import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'");
         expect(extension).toContain('popupMenu: PopupMenu as StPopupMenuNamespace');
         expect(extension).toContain("import { createStUiRegistry } from 'gnome-extension-framework/ui'");
-        expect(extension).toContain('components: createStUiRegistry()');
         expect(extension).not.toContain('gi:Gtk-4.0');
         expect(extension).not.toContain('node-gtk');
         expect(extension).toContain('if (this.resources) return;');
-        expect(extension).toContain('resources.add(() => injector.destroy());');
-        expect(extension).toContain('resources.add(() => component.destroy());');
-        expect(extension).toContain('resources.add(() => host.destroy(outlet));');
+        expect(extension).toContain('resources.add(() => panelButton.destroy());');
+        expect(extension).toContain('resources.add(() => app.destroy());');
         expect(extension).toContain('resources.dispose();');
         expect(extension).toContain('this.resources = undefined;');
         expect(extension).toContain('resources?.dispose();');
@@ -102,12 +96,16 @@ describe('generated project smoke tests', () => {
         await cp(resolve(process.cwd(), 'package.json'), join(frameworkPackage, 'package.json'));
         await cp(resolve(process.cwd(), 'dist'), join(frameworkPackage, 'dist'), { recursive: true });
 
+        // `gef build`: integrated builder with ahead-of-time template compilation, like `ng build`.
         const build = spawnSync(process.execPath, [
-          resolve(process.cwd(), 'node_modules/typescript/bin/tsc'),
-          '-p',
-          'tsconfig.json',
+          resolve(process.cwd(), 'dist/cli/src/index.js'),
+          'build',
         ], { cwd: project, encoding: 'utf8' });
         expect(build.status, build.stdout + build.stderr).toBe(0);
+        expect(build.stdout).toContain('1 component templates compiled (AOT)');
+        const compiledComponent = await readFile(join(project, 'dist/app/app.component.js'), 'utf8');
+        expect(compiledComponent).toContain('ɵrender: (ctx, runtime) =>');
+        expect(compiledComponent).toContain('runtime.element("GefButton"');
 
         const staged = join(root, 'staged extension');
         const { stageShellExtension } = await import(pathToFileURL(resolve('scripts/package-shell.mjs')).href);
@@ -122,7 +120,9 @@ describe('generated project smoke tests', () => {
 
       if (projectType === 'application') {
         const source = await readFile(join(project, 'src/app/app.config.ts'), 'utf8');
-        expect(await readFile(join(project, 'src/main.ts'), 'utf8')).toContain('renderRouterOutlet');
+        const main = await readFile(join(project, 'src/main.ts'), 'utf8');
+        expect(main).toContain("bootstrapApplication(AppComponent, { ...appConfig, host: createGtkRenderHost(Gtk, { api: 'node-gtk' }) })");
+        expect(main).not.toContain('.view.js');
         const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
         const configModule = await import(`data:text/javascript;base64,${Buffer.from(javascript).toString('base64')}`) as {
           appConfig: { applicationId: string; window: { width: number; height: number }; router: { initialUrl: string; routes: { path: string }[] } };
@@ -137,19 +137,21 @@ describe('generated project smoke tests', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, 60_000);
-  it('generates a component with a matching GTPL template and compilable render module', async () => {
+  it('generates a component folder with a matching GTPL template', async () => {
     const root = await mkdtemp(join(tmpdir(), 'gef-component-'));
     try {
       const output = join(root, 'src', 'components');
       expect(await runCli(['generate', 'component', 'UserProfile', output])).toBe(0);
 
-      const componentPath = join(output, 'user-profile.ts');
-      const templatePath = join(output, 'user-profile.gtpl');
+      const componentPath = join(output, 'user-profile', 'user-profile.component.ts');
+      const templatePath = join(output, 'user-profile', 'user-profile.component.gtpl');
       const component = await readFile(componentPath, 'utf8');
       const template = await readFile(templatePath, 'utf8');
 
       expect(component).toContain("import { Component, Input } from 'gnome-extension-framework/runtime'");
-      expect(component).toContain("@Component({ selector: 'user-profile', templateUrl: './user-profile.gtpl' })");
+      expect(component).toContain("selector: 'app-user-profile'");
+      expect(component).toContain("templateUrl: './user-profile.component.gtpl'");
+      expect(component).toContain('imports: []');
       expect(component).toContain('@Input() title =');
       expect(template).toContain('{{ title }}');
 
@@ -167,10 +169,7 @@ describe('generated project smoke tests', () => {
       });
       expect(result.diagnostics?.filter((item) => item.category === ts.DiagnosticCategory.Error)).toEqual([]);
 
-      const compiled = join(output, 'user-profile.view.js');
-      expect(await runCli(['compile', templatePath, compiled])).toBe(0);
-      const renderModule = await import(pathToFileURL(compiled).href) as { default: unknown };
-      expect(typeof renderModule.default).toBe('function');
+      expect(await runCli(['check', templatePath])).toBe(0);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

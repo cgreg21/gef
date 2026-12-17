@@ -1,4 +1,4 @@
-import { relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 
 interface GenerationIO {
   mkdir(path: string): Promise<void>;
@@ -47,6 +47,7 @@ export async function executeGenerationPlan(
     await io.mkdir(resolve(directory, folder));
   }
   for (const [index, [, source]] of entries.entries()) {
+    if (dirname(paths[index]!) !== directory) await io.mkdir(dirname(paths[index]!));
     await io.writeFile(paths[index]!, source);
   }
 }

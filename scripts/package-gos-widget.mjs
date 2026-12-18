@@ -1,6 +1,6 @@
 import { cp, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
-import { bundleCompiledEntries, copyCompiledAssets } from './bundle-gjs.mjs';
+import { bundleCompiledEntries, copyCompiledAssets, readBuildSettings } from './bundle-gjs.mjs';
 import {
   GOS_WIDGET_PACKAGE_LIMITS,
   validateGosWidgetManifest,
@@ -41,6 +41,9 @@ export async function checkGosWidgetPackage(directory) {
   await walk(directory);
   if (entries > GOS_WIDGET_PACKAGE_LIMITS.maxEntries) errors.push(`The package has ${entries} files and directories; g-os accepts at most ${GOS_WIDGET_PACKAGE_LIMITS.maxEntries}.`);
   if (bytes > GOS_WIDGET_PACKAGE_LIMITS.maxTotalBytes) errors.push('The package is larger than 32 MiB.');
+  // g-os loads the entry alone (its framework imports are resolved by name): a widget is one file.
+  const modules = [...files].filter((name) => name.endsWith('.js') && name !== manifest?.entry);
+  if (modules.length > 0) errors.push(`The package has other modules than the entry: ${modules.join(', ')}. Bundle them into the entry.`);
   for (const field of ['entry', 'preview', 'css']) {
     const path = manifest?.[field];
     if (typeof path === 'string' && !files.has(path)) errors.push(`widget.json ${field} "${path}" is missing from the package.`);
@@ -51,7 +54,8 @@ export async function checkGosWidgetPackage(directory) {
 /**
  * Stages a GEF g-os widget project as an importable package folder:
  * widget.json, the compiled `widget.js` and its modules, the declared CSS, preview and `assets/`,
- * and the embedded GEF runtime. The result goes to `dist-widget/<id>/` unless `output` is given.
+ * and its imports of the framework as `gef:runtime` and `gef:ui`: g-os provides the framework and resolves them when it
+ * loads the widget. The result goes to `dist-widget/<id>/` unless `output` is given.
  */
 export async function packageGosWidget({ project = process.cwd(), output } = {}) {
   const manifest = JSON.parse(await readFile(join(project, 'widget.json'), 'utf8'));
@@ -61,7 +65,9 @@ export async function packageGosWidget({ project = process.cwd(), output } = {})
   await rm(stage, { recursive: true, force: true });
   await mkdir(stage, { recursive: true });
   await copyCompiledAssets(join(project, 'dist'), stage);
-  await bundleCompiledEntries(join(project, 'dist'), stage);
+  // Only the manifest's entry is a module of the widget: other compiled files left in dist/ by an earlier build are not.
+  // A widget always imports the framework by marker: g-os resolves it. The `framework` setting does not apply here.
+  await bundleCompiledEntries(join(project, 'dist'), stage, { ...(await readBuildSettings(project)), framework: 'marker', entries: [manifest.entry] });
   await cp(join(project, 'widget.json'), join(stage, 'widget.json'));
   for (const asset of [manifest.preview, manifest.css]) {
     if (typeof asset === 'string') await cp(join(project, asset), join(stage, asset));

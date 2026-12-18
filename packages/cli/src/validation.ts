@@ -50,6 +50,14 @@ export function validateWorkspaceConfig(source: string): string | undefined {
     if (entry.projectType !== 'application' && entry.projectType !== 'extension' && entry.projectType !== 'g-os-widget') {
       return `gef.json project "${name}" projectType must be "application", "extension" or "g-os-widget".`;
     }
+    for (const setting of ['treeShaking', 'minify', 'sourcemap'] as const) {
+      if (entry[setting] !== undefined && typeof entry[setting] !== 'boolean') {
+        return `gef.json project "${name}" ${setting} must be true or false.`;
+      }
+    }
+    if (entry.framework !== undefined && !['bundle', 'shared', 'marker'].includes(entry.framework as string)) {
+      return `gef.json project "${name}" framework must be "bundle", "shared" or "marker".`;
+    }
     for (const field of ['root', 'sourceRoot', 'entryPoint', 'outputPath'] as const) {
       const path = entry[field];
       if (typeof path !== 'string' || !path.trim() || path.includes('\\') || path.startsWith('/') || /^[A-Za-z]:/.test(path)

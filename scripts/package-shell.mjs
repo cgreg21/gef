@@ -2,16 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bundleCompiledEntries, copyCompiledAssets } from './bundle-gjs.mjs';
+import { bundleCompiledEntries, bundleFramework, copyCompiledAssets, readBuildSettings } from './bundle-gjs.mjs';
 
 /**
  * Stages a compiled project into `stage`: its entry modules bundled with the framework modules they use
  * (tree-shaken, not minified), its other files (schemas, locales, styles) copied, and its metadata.
+ * With `framework: 'shared'`, the framework is staged once in `gef/` and the bundles import that copy.
  */
 export async function stageShellExtension(project, stage, options = {}) {
   const compiled = join(project, 'dist');
+  const settings = { ...(await readBuildSettings(project)), ...options };
   await copyCompiledAssets(compiled, stage);
-  await bundleCompiledEntries(compiled, stage, options);
+  if (settings.framework === 'shared') await bundleFramework(join(stage, 'gef'), settings);
+  await bundleCompiledEntries(compiled, stage, settings);
   await cp(join(project, 'metadata.json'), join(stage, 'metadata.json'));
 }
 

@@ -3,6 +3,12 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## 0.1.0-alpha.11 - 2026-12-18
+
+- The npm package check in CI accepts `scripts/package-shell.d.mts`, the type declarations of the published `scripts/package-shell.mjs` packager, so CI on `main` is green again.
+- Removes a temporary git bundle (`alpha10.bundle`) committed by mistake to the repository, and ignores `*.bundle` files.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.11`.
+
 ## 0.1.0-alpha.10 - 2026-12-17
 
 - Simpler GNOME Shell extension entry point: the new `gnome-extension-framework/platform-gnome-shell-extension` export provides `Extension` and `defineShellApplication(AppComponent)`, which import the Shell modules (`St`, `Clutter`, `PopupMenu`, `PanelMenu`, `Main`) for the extension. `gef new` extension projects no longer generate `src/gjs.d.ts`, `src/app/app.config.ts` or `scripts/package.mjs`, and their root component binds its label (`<GefButton [label]="greeting" />`).

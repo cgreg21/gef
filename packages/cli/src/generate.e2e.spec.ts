@@ -107,7 +107,7 @@ describe('generated project smoke tests', () => {
         const stagedEntry = await readFile(join(staged, 'extension.js'), 'utf8');
         expect(existsSync(join(staged, 'ui'))).toBe(false);
         expect(stagedEntry).not.toContain('gnome-extension-framework');
-        // Minified by default: function names are short, but the Shell module imports are kept as written.
+        // Not minified by default: extensions.gnome.org reviews readable code. The Shell module imports are kept as written.
         expect(stagedEntry).toContain('gi://St');
         expect(stagedEntry).not.toContain('drawTrafficGraph');
         // The compiled entry must keep the class with its lifecycle methods, which extensions.gnome.org reviews.

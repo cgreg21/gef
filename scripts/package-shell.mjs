@@ -6,7 +6,7 @@ import { bundleCompiledEntries, bundleFramework, copyCompiledAssets, readBuildSe
 
 /**
  * Stages a compiled project into `stage`: its entry modules bundled with the framework modules they use
- * (tree-shaken, not minified), its other files (schemas, locales, styles) copied, and its metadata.
+ * (tree-shaken, and minified only when `gef.json` asks for it), its other files (schemas, locales, styles) copied, and its metadata.
  * With `framework: 'shared'`, the framework is staged once in `gef/` and the bundles import that copy.
  */
 export async function stageShellExtension(project, stage, options = {}) {

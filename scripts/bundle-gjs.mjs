@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url';
 /** Imports that GNOME Shell and GJS provide at runtime: they stay external in the bundles. */
 export const GJS_EXTERNALS = ['gi://*', 'resource:///*', 'system'];
 
-/** The build settings a project sets in its `gef.json` entry; each is on when the file or the setting is absent. */
+/** The build settings a project sets in its `gef.json` entry; `DEFAULT_SETTINGS` applies when the file or the setting is absent. */
 export const BUILD_SETTINGS = ['treeShaking', 'minify', 'sourcemap', 'framework'];
-const DEFAULT_SETTINGS = { treeShaking: true, minify: true, sourcemap: false, framework: 'bundle' };
+const DEFAULT_SETTINGS = { treeShaking: true, minify: false, sourcemap: false, framework: 'bundle' };
 
 /**
  * Reads the build settings of the project's default entry in `gef.json`: `treeShaking` drops the framework
- * exports a bundle does not use, `minify` shortens the bundled code. `"treeShaking": false` or `"minify": false`
- * in the entry turns one off.
+ * exports a bundle does not use (on by default), `minify` shortens the bundled code (off by default:
+ * extensions.gnome.org refuses minified code).
  */
 export async function readBuildSettings(project) {
   const settings = { ...DEFAULT_SETTINGS };
@@ -80,10 +80,10 @@ async function resolveSharedFramework(stage, folder = stage) {
 
 /**
  * Bundles the compiled entry modules of a project (its top-level `.js` files, or all of them with `allModules`) into `stage`, with the framework
- * modules they use. Unused exports are removed (tree-shaking) and nothing is minified. Dynamic imports become
+ * modules they use. Unused exports are removed (tree-shaking); the code is minified only when asked. Dynamic imports become
  * chunks next to the entries. Modules that no entry reaches are not written.
  */
-export async function bundleCompiledEntries(compiled, stage, { allModules = false, framework = 'bundle', entries: named, treeShaking = true, minify = true, sourcemap = false } = {}) {
+export async function bundleCompiledEntries(compiled, stage, { allModules = false, framework = 'bundle', entries: named, treeShaking = true, minify = false, sourcemap = false } = {}) {
   if (!FRAMEWORK_MODES.includes(framework)) throw new Error(`Unknown framework mode: ${framework}`);
   // Every compiled module is an entry when `allModules` is set (tests import single modules); otherwise only the top level.
   // `entries` names the entry modules (paths relative to `compiled`); without it, the top-level modules are the entries.
@@ -118,7 +118,7 @@ export async function bundleCompiledEntries(compiled, stage, { allModules = fals
  * Bundles the framework's runtime and UI entries into `outdir` (`runtime.js`, `ui.js` and the chunks they share),
  * the single copy that every shared bundle imports.
  */
-export async function bundleFramework(outdir, { treeShaking = true, minify = true, sourcemap = false } = {}) {
+export async function bundleFramework(outdir, { treeShaking = true, minify = false, sourcemap = false } = {}) {
   const dist = fileURLToPath(new URL('../dist/', import.meta.url));
   await build({
     entryPoints: { runtime: join(dist, 'runtime/src/index.js'), ui: join(dist, 'ui/src/index.js') },

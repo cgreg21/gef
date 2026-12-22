@@ -66,13 +66,13 @@ describe('framework modes of the bundler', () => {
   });
 
   it('build settings are read from gef.json, with their defaults when absent', async () => {
-    const defaults = { treeShaking: true, minify: true, sourcemap: false, framework: 'bundle' };
+    const defaults = { treeShaking: true, minify: false, sourcemap: false, framework: 'bundle' };
     expect(await readBuildSettings(root)).toEqual(defaults);
     const write = (entry: object) => writeFile(join(root, 'gef.json'), JSON.stringify({ version: 1, defaultProject: 'app', projects: { app: entry } }));
     await write({ treeShaking: false });
     expect(await readBuildSettings(root)).toEqual({ ...defaults, treeShaking: false });
-    await write({ minify: false, sourcemap: true, framework: 'shared' });
-    expect(await readBuildSettings(root)).toEqual({ ...defaults, minify: false, sourcemap: true, framework: 'shared' });
+    await write({ minify: true, sourcemap: true, framework: 'shared' });
+    expect(await readBuildSettings(root)).toEqual({ ...defaults, minify: true, sourcemap: true, framework: 'shared' });
     await write({});
     expect(await readBuildSettings(root)).toEqual(defaults);
     await write({ minify: 'no' });
@@ -91,12 +91,12 @@ describe('framework modes of the bundler', () => {
     expect(await readFile(join(on, 'extension.js.map'), 'utf8')).toContain('"mappings"');
   });
 
-  it('minification is on by default and turning it off keeps the code readable', async () => {
+  it('the code stays readable by default and is minified when asked', async () => {
     const compiled = await project(root);
     const minified = join(root, 'minified');
     const plain = join(root, 'plain');
-    await bundleCompiledEntries(compiled, minified, {});
-    await bundleCompiledEntries(compiled, plain, { minify: false });
+    await bundleCompiledEntries(compiled, minified, { minify: true });
+    await bundleCompiledEntries(compiled, plain);
     const source = async (dir: string) => readFile(join(dir, 'extension.js'), 'utf8');
     expect(await source(plain)).toMatch(/\n {2}\S/);
     expect(await source(minified)).not.toMatch(/\n {2}\S/);

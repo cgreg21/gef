@@ -8,12 +8,12 @@ pre-1.0 releases may introduce breaking changes between minor versions.
 Breaking changes:
 
 - The Shell UI layer no longer exports the rounded backdrop, its blur shaders and the window capture (`rounded-backdrop`, `backdrop-shaders`, `window-capture`), and `configureShell` no longer takes `Main`, `Meta`, `Mtk` and `Cogl`. Native window blur is still available.
-- `gef package` bundles the entry modules of extensions and g-os widgets with esbuild, a new dependency, instead of copying the framework source tree. Bundles are tree-shaken and **minified by default**. Set `"minify": false` in the project's `gef.json` entry for an extension submitted to extensions.gnome.org, which does not accept minified code.
+- `gef package` bundles the entry modules of extensions and g-os widgets with esbuild, a new dependency, instead of copying the framework source tree. Bundles are tree-shaken and stay readable.
 - g-os widgets can no longer declare configuration fields named `text-shadow` or `icon-shadow`: g-os reserves these keys.
 
 Added:
 
-- Build settings per project in `gef.json`: `treeShaking` and `minify` (on unless `false`), `sourcemap` (off unless `true`), and `framework`: `bundle` (default), `shared` (one copy of the framework in `gef/`) or `marker` (the host resolves the framework, for widgets).
+- Build settings per project in `gef.json`: `treeShaking` (on unless `false`), `minify` and `sourcemap` (off unless `true`; extensions.gnome.org does not accept minified code), and `framework`: `bundle` (default), `shared` (one copy of the framework in `gef/`) or `marker` (the host resolves the framework, for widgets).
 - `gef package` packages a g-os widget project itself after `npm run build`, as it does for extensions.
 - Runtime: `GosUtilityWidget`, `fitOnResize`, `refitOnResize`, `copyFileTree`, calendar month arithmetic, clamping, rectangle containment and a minutes:seconds format.
 - UI: `toGioIcon`, and for GNOME Shell `gioIcon`, `GefProgressRing` and `GefScrollingLabel`. `configureShell` accepts `Gio`, `GLib` and `Pango`.

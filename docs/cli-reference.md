@@ -250,7 +250,7 @@ directory) with the rules of the g-os widget manager: `apiVersion`, id,
 `entry: "widget.js"`, safe relative paths for `preview` and `css`, surfaces,
 sizes, and configuration fields (types, `min`/`max`, `choices`, defaults, the
 128-field limit and the keys g-os reserves: `background-style`,
-`background-color`, `shadow`). The preview and CSS files must exist. A staged
+`background-color`, `shadow`, `text-shadow`, `icon-shadow`). The preview and CSS files must exist. A staged
 package (with `widget.js`) must also stay within 512 entries. Exit code 1
 lists every problem; exit code 2 means `widget.json` could not be read.
 

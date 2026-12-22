@@ -20,7 +20,7 @@ export const GOS_WIDGET_PACKAGE_LIMITS = Object.freeze({
 });
 
 /** Configuration keys g-os adds to every widget for its card appearance; a package cannot redeclare them. */
-export const GOS_WIDGET_RESERVED_CONFIGURATION_KEYS: readonly string[] = Object.freeze(['background-style', 'background-color', 'shadow']);
+export const GOS_WIDGET_RESERVED_CONFIGURATION_KEYS: readonly string[] = Object.freeze(['background-style', 'background-color', 'shadow', 'text-shadow', 'icon-shadow']);
 
 /** Surfaces a widget can run on: the desktop, the Dock, or the top bar (one widget per bar item). */
 export type GosWidgetTarget = 'desktop' | 'dock' | 'topbar';

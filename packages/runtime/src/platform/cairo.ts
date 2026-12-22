@@ -2,6 +2,7 @@ import { ResourceScope } from '../resources/resource-scope.js';
 
 export interface CairoContext {
   arc(x: number, y: number, radius: number, angle1: number, angle2: number): void;
+  closePath(): void;
   fill(): void;
   lineTo(x: number, y: number): void;
   moveTo(x: number, y: number): void;
@@ -21,6 +22,10 @@ export interface StCairoContext extends CairoContext {
 }
 
 export type CairoDrawFunction<Context> = (context: Context, width: number, height: number) => void;
+
+/** The function a template gives to `[draw]`; `area` is the native drawing area, for its theme colours. */
+export type DrawFunction<Context = CairoContext, Area = unknown> =
+  (context: Context, width: number, height: number, area: Area) => void;
 
 export interface GtkCairoDrawingArea<Context = CairoContext> {
   set_draw_func(
@@ -53,12 +58,12 @@ export function connectGtkCairoDraw<Context>(
   let active = true;
   area.set_draw_func((_source, context, width, height) => {
     if (active) draw(context, width, height);
-  }, null, null);
+  });
 
   const dispose = () => {
     if (!active) return;
     active = false;
-    area.set_draw_func(null, null, null);
+    area.set_draw_func(null);
   };
   scope?.add(dispose);
 

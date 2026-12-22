@@ -7,6 +7,7 @@ function createStContext(): StCairoContext {
   return {
     $dispose: vi.fn(),
     arc: vi.fn(),
+    closePath: vi.fn(),
     fill: vi.fn(),
     lineTo: vi.fn(),
     moveTo: vi.fn(),
@@ -41,7 +42,7 @@ describe('Cairo drawing helpers', () => {
     expect(draw).toHaveBeenCalledOnce();
     expect(draw).toHaveBeenCalledWith(context, 240, 120);
     expect(area.queue_draw).toHaveBeenCalledOnce();
-    expect(area.set_draw_func).toHaveBeenLastCalledWith(null, null, null);
+    expect(area.set_draw_func).toHaveBeenLastCalledWith(null);
   });
 
   it('draws St surface dimensions and disconnects with its resource scope', () => {

@@ -35,6 +35,8 @@ ref.destroy();                                  // ou ref()
 - `batch(() => { a.set(1); b.set(2); })` applique plusieurs écritures en un seul passage.
   Les gestionnaires d'événements des templates (`(clicked)="…"`) sont déjà exécutés dans un
   `batch`, comme Angular lance la détection de changement après un événement.
+- `afterNextRender(() => bouton.grab_key_focus())` attend que les widgets affichent les valeurs actuelles : tout de suite,
+  ou à la fin du `batch` en cours.
 - `untracked(() => other())` lit un signal sans créer de dépendance.
 - `linkedSignal(() => options()[0])` est un signal modifiable, réinitialisé quand sa source change.
 - `signal.asReadonly()` donne une vue en lecture seule ; `isSignal(value)` reconnaît un signal.

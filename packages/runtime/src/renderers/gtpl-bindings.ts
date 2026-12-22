@@ -43,3 +43,8 @@ export function mergeStyleDeclarations(target: Map<string, string>, value: unkno
 export function styleText(declarations: Map<string, string>): string {
   return [...declarations].map(([name, value]) => `${name}: ${value};`).join(' ');
 }
+
+/** GObject signals are written in kebab-case; `(searchChanged)` names `search-changed`, as properties do. */
+export function eventSignal(event: string): string {
+  return event.includes(':') ? event : event.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}

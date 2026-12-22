@@ -131,6 +131,7 @@ abstract class Producer {
 let activeConsumer: Consumer | undefined;
 let batchDepth = 0;
 let flushing = false;
+let renderCallbacks: Array<() => void> = [];
 let runCounter = 0;
 /** Effects waiting for the end of the current batch, in notification order. */
 let pendingEffects: EffectNode[] = [];
@@ -194,7 +195,7 @@ function sourcesChanged(consumer: Consumer): boolean {
 const MAX_EFFECT_RUNS_PER_FLUSH = 100_000;
 
 function flushEffects(): void {
-  if (flushing || batchDepth > 0 || pendingEffects.length === 0) return;
+  if (flushing || batchDepth > 0 || (pendingEffects.length === 0 && renderCallbacks.length === 0)) return;
   flushing = true;
   let firstError: unknown;
   let hasError = false;
@@ -217,7 +218,25 @@ function flushEffects(): void {
     pendingEffects = [];
     flushing = false;
   }
+  const callbacks = renderCallbacks;
+  renderCallbacks = [];
+  for (const callback of callbacks) {
+    try {
+      callback();
+    } catch (error) {
+      if (!hasError) { firstError = error; hasError = true; }
+    }
+  }
   if (hasError) throw firstError;
+}
+
+/**
+ * Runs `callback` once the view shows the present signal values: at once, or at the end of the current `batch` (the
+ * event handlers of a template are batched). For what needs the updated widgets, such as giving the focus to one.
+ */
+export function afterNextRender(callback: () => void): void {
+  renderCallbacks.push(callback);
+  flushEffects();
 }
 
 /**

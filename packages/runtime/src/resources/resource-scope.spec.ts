@@ -61,4 +61,19 @@ describe('ResourceScope', () => {
     expect(cleanup).toHaveBeenCalledOnce();
     expect(() => scope.dispose()).not.toThrow();
   });
+
+  it('listens to a signal until it is disposed or the listener is stopped', () => {
+    const emitter = { connect: vi.fn(() => 4), disconnect: vi.fn() };
+    const callback = vi.fn();
+    const scope = new ResourceScope();
+    scope.connect(emitter, 'changed', callback);
+    expect(emitter.connect).toHaveBeenCalledWith('changed', callback);
+    const stop = scope.connect(emitter, 'closed', callback);
+    stop();
+    expect(emitter.disconnect).toHaveBeenCalledTimes(1);
+    scope.dispose();
+    expect(emitter.disconnect).toHaveBeenCalledTimes(2);
+    scope.connect(emitter, 'late', callback);
+    expect(emitter.disconnect).toHaveBeenCalledTimes(3);
+  });
 });

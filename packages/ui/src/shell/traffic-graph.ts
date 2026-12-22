@@ -1,3 +1,5 @@
+import type { CairoContext, DrawFunction } from '../../../runtime/src/platform/cairo.js';
+
 /** A sample of the traffic counters: the bytes per second received and sent. */
 export interface TrafficSample {
   readonly rx: number;
@@ -5,12 +7,10 @@ export interface TrafficSample {
 }
 
 /**
- * Draws the receive and send curves of `samples` on a St.DrawingArea, over a grid in the theme's text colour
- * (so the graph shows on light and dark menus alike). The Cairo context is the area's own.
+ * The receive and send curves of `samples`, for the `[draw]` of a St.DrawingArea, over a grid in the theme's text
+ * colour (so the graph shows on light and dark menus alike).
  */
-export function drawTrafficGraph(area: any, samples: readonly TrafficSample[]): void {
-  const cr = area.get_context();
-  const [width, height] = area.get_surface_size();
+export const drawTrafficGraph = (samples: readonly TrafficSample[]): DrawFunction<CairoContext, any> => (cr, width, height, area) => {
   const max = Math.max(1024, ...samples.map((sample) => Math.max(sample.rx, sample.tx))) * 1.15;
   const drawLine = (key: 'rx' | 'tx', red: number, green: number, blue: number) => {
     cr.setSourceRGBA(red, green, blue, 0.95);
@@ -36,5 +36,4 @@ export function drawTrafficGraph(area: any, samples: readonly TrafficSample[]): 
   cr.stroke();
   drawLine('rx', 0.42, 0.78, 0.98);
   drawLine('tx', 0.55, 0.85, 0.62);
-  cr.$dispose();
-}
+};

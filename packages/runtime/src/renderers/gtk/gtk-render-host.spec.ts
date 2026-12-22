@@ -78,6 +78,29 @@ class FakeWidget implements GtkActor {
   }
 }
 
+/** A container without the generic methods of FakeWidget; `placed` tells what it shows, and where. */
+class FakePlain extends FakeWidget {
+  readonly shown: Array<[string, GtkActor]> = [];
+  constructor(properties: Record<string, unknown> = {}) {
+    super(properties);
+    for (const name of ['append', 'add', 'add_suffix', 'remove_suffix', 'insert_child_after']) Object.defineProperty(this, name, { value: undefined, configurable: true });
+  }
+  get placed(): string[] { return this.shown.map(([place, child]) => `${place} ${(child as FakeWidget).properties.label}`); }
+  log(place: string, child: GtkActor | null): void {
+    if (child) this.shown.push([place, child]);
+    else this.shown.splice(this.shown.findIndex(([name]) => name === place), 1);
+  }
+  override remove(child: GtkActor): void { this.shown.splice(this.shown.findIndex(([, shown]) => shown === child), 1); }
+}
+
+class FakeGroup extends FakePlain {
+  constructor(properties: Record<string, unknown> = {}) {
+    super(properties);
+    Object.defineProperty(this, 'add', { value: (child: GtkActor) => this.log('row', child) });
+  }
+  set_header_suffix(child: GtkActor | null): void { this.log('header', child); }
+}
+
 class FakeGrid extends FakeWidget {
   readonly cells: Array<{ child: GtkActor; column: number; row: number }> = [];
   attach(child: GtkActor, column: number, row: number): void {
@@ -963,15 +986,10 @@ describe('createGtkRenderHost', () => {
       () => host.text('empty parent'),
     ) as FakeWidget;
     const row = list.children[0] as FakeWidget;
-    // The fragment is laid out like its GtkBox parent, so its widgets are moved into the row.
-    const content = row;
-    const conditional = content.children[0] as FakeWidget;
-    const switched = content.children[1] as FakeWidget;
-    const nested = content.children[2] as FakeWidget;
-    const originalChild = nested.children[0] as FakeWidget;
-    expect((conditional.children[0] as FakeWidget).properties.label).toBe('Before');
-    expect((switched.children[0] as FakeWidget).properties.label).toBe('idle');
-    expect(originalChild.properties.label).toBe('Child');
+    // The row holds the widgets of its blocks itself.
+    const labels = () => row.children.map((child) => (child as FakeWidget).properties.label);
+    const originalChild = row.children[2];
+    expect(labels()).toEqual(['Before', 'idle', 'Child']);
     values.set([{
       id: 'parent',
       label: 'After',
@@ -980,10 +998,8 @@ describe('createGtkRenderHost', () => {
       children: [{ id: 'child', label: 'Child 2' }, { id: 'new', label: 'New child' }],
     }]);
     expect(list.children[0]).toBe(row);
-    expect((conditional.children[0] as FakeWidget).properties.label).toBe('After');
-    expect((switched.children[0] as FakeWidget).properties.label).toBe('After-switch');
-    expect(nested.children[0]).toBe(originalChild);
-    expect(nested.children.map((child) => (child as FakeWidget).properties.label)).toEqual(['Child 2', 'New child']);
+    expect(labels()).toEqual(['After', 'After-switch', 'Child 2', 'New child']);
+    expect(row.children[2]).toBe(originalChild);
     host.destroy(list);
   });
   it('moves only the GTK row that changes position', () => {
@@ -1404,14 +1420,155 @@ describe('createGtkRenderHost', () => {
     expect(() => host.element('Unknown', {}, undefined)).toThrow(/Unknown GTK component/);
   });
 
-  it('drops a fragment box only when it is laid out like its GtkBox parent', () => {
+  it('lays out several children and blocks in the GtkBox itself, whatever its orientation', () => {
     const host = createGtkRenderHost(createGtk());
+    const runtime = createGtplRenderRuntime(host);
     const label = (text: string) => host.element('GtkLabel', { label: text }, undefined);
-    const same = host.element('GtkBox', {}, host.fragment([label('a'), label('b')])) as FakeWidget;
-    expect(same.children.map((child) => (child as FakeWidget).properties.label)).toEqual(['a', 'b']);
-    const vertical = host.element('GtkBox', { orientation: 1 }, host.fragment([label('a'), label('b')])) as FakeWidget;
-    expect(vertical.children).toHaveLength(1);
-    expect((vertical.children[0] as FakeWidget).children).toHaveLength(2);
+    const items = signal(['b', 'c']);
+    const box = host.element('GtkBox', { orientation: 1 }, host.fragment([
+      label('a'), runtime.for(runtime.bind(() => items.get()), label, (item) => item, () => label('none')), label('z'),
+    ])) as FakeWidget;
+    const labels = () => box.children.map((child) => (child as FakeWidget).properties.label);
+    expect(labels()).toEqual(['a', 'b', 'c', 'z']);
+    items.set(['c', 'd', 'b']);
+    expect(labels()).toEqual(['a', 'c', 'd', 'b', 'z']);
+    items.set([]);
+    expect(labels()).toEqual(['a', 'none', 'z']);
+  });
+
+  it('gives the children of native containers their place, through blocks and components', () => {
+    class FakeToolbarView extends FakePlain {
+      set_content(child: GtkActor | null): void { this.log('content', child); }
+      add_top_bar(child: GtkActor): void { this.log('top', child); }
+      add_bottom_bar(child: GtkActor): void { this.log('bottom', child); }
+    }
+    const host = createGtkRenderHost(createGtk(), { components: { AdwToolbarView: FakeToolbarView, AdwPreferencesGroup: FakeGroup } });
+    const registry = new ComponentRegistry<GtkActor>().register('app-bar', {
+      create: () => ({}), render: (_bar, runtime) => runtime.element('GtkLabel', { label: 'bar' }, undefined),
+    });
+    const runtime = createGtplRenderRuntime(host, undefined, undefined, new Injector(), registry);
+    const label = (text: string, slot?: string) => runtime.element('GtkLabel', { label: text, ...(slot ? { slot } : {}) }, undefined);
+    const footer = signal(false);
+    const view = runtime.element('AdwToolbarView', {}, runtime.fragment([
+      runtime.element('app-bar', { slot: 'top' }, undefined),
+      label('page'),
+      runtime.if(runtime.bind(() => footer.get()), () => label('foot', 'bottom'), () => runtime.fragment([])),
+    ])) as FakeToolbarView;
+    expect(view.placed).toEqual(['top bar', 'content page']);
+    footer.set(true);
+    expect(view.placed).toEqual(['top bar', 'content page', 'bottom foot']);
+    footer.set(false);
+    expect(view.placed).toEqual(['top bar', 'content page']);
+    expect(() => runtime.element('AdwToolbarView', {}, label('x', 'side'))).toThrow('has no slot "side". Its slots: top, bottom.');
+    expect(() => runtime.element('AdwToolbarView', {}, runtime.fragment([label('x'), label('y')]))).toThrow('only one child');
+  });
+
+  it('adds the rows of @for and @if to an Adwaita group itself', () => {
+    const host = createGtkRenderHost(createGtk(), { components: { AdwPreferencesGroup: FakeGroup } });
+    const runtime = createGtplRenderRuntime(host);
+    const label = (text: string) => runtime.element('GtkLabel', { label: text }, undefined);
+    const rows = signal(['a', 'b']);
+    const group = runtime.element('AdwPreferencesGroup', {}, runtime.fragment([
+      runtime.for(runtime.bind(() => rows.get()),
+        (row) => runtime.if(runtime.bind(() => row !== 'b'), () => label(row), () => label('hidden')), (row) => row, () => label('empty')),
+      label('last'),
+    ])) as FakeGroup;
+    expect(group.placed).toEqual(['row a', 'row hidden', 'row last']);
+    rows.set(['c', 'a']);
+    expect(group.placed).toEqual(['row c', 'row a', 'row last']);
+    rows.set([]);
+    expect(group.placed).toEqual(['row empty', 'row last']);
+  });
+
+  it('gives a menu button its content and its popover', () => {
+    class FakeMenuButton extends FakePlain {
+      set_child(child: GtkActor | null): void { this.log('content', child); }
+      set_popover(child: GtkActor | null): void { this.log('popover', child); }
+    }
+    const runtime = createGtplRenderRuntime(createGtkRenderHost({ ...createGtk(), MenuButton: FakeMenuButton, Popover: FakeSingleChild }));
+    const button = runtime.element('GtkMenuButton', {}, runtime.fragment([
+      runtime.element('GtkLabel', { label: 'open' }, undefined),
+      runtime.element('GtkPopover', { slot: 'popover', label: 'menu' }, undefined),
+    ])) as FakeMenuButton;
+    expect(button.placed).toEqual(['content open', 'popover menu']);
+  });
+
+  it('shows the rows of a virtual @for in the list or grid view around it', () => {
+    class FakeModel { size = 0; splice(_at: number, removed: number, added: unknown[]): void { this.size += added.length - removed; } }
+    class FakeSelection { readonly selected: number[] = []; constructor(readonly properties: { model: FakeModel }) {} set_selected(index: number): void { this.selected.push(index); } }
+    class FakeView extends FakePlain {
+      model: FakeSelection | null = null;
+      factory: FakeWidget | null = null;
+      readonly scrolled: number[] = [];
+      set_model(model: FakeSelection | null): void { this.model = model; }
+      set_factory(factory: FakeWidget | null): void { this.factory = factory; }
+      add_tick_callback(callback: () => boolean): void { callback(); }
+      get_height(): number { return 100; }
+      scroll_to(index: number): void { this.scrolled.push(index); }
+    }
+    class FakeListItem {
+      child: FakeWidget | null = null;
+      constructor(readonly position: number) {}
+      get_position(): number { return this.position; }
+      set_child(child: FakeWidget | null): void { this.child = child; }
+    }
+    const gtk = { ...createGtk(), ListView: FakeView, GridView: FakeView, NoSelection: FakeSelection, SingleSelection: FakeSelection,
+      SignalListItemFactory: FakeWidget, StringList: { new: () => new FakeModel() } } as unknown as GtkNamespace;
+    const host = createGtkRenderHost(gtk);
+    const runtime = createGtplRenderRuntime(host);
+    const label = (text: string) => runtime.element('GtkLabel', { label: text }, undefined);
+    const names = signal(['a', 'b', 'c']);
+    const index = signal(1);
+    const chosen: unknown[] = [];
+    const rows = (empty = () => runtime.fragment([])) => runtime.for(runtime.bind(() => names.get()), (name) => label(name), (name) => name, empty, { virtual: true });
+    const view = runtime.element('GtkGridView', { selected: runtime.bind(() => index.get()), activate: (event: unknown) => chosen.push(event) },
+      rows()) as unknown as FakeView;
+    const selection = view.model!;
+    expect(selection.properties.model.size).toBe(3);
+    expect(selection.selected.at(-1)).toBe(1);
+    expect(view.scrolled.at(-1)).toBe(1);
+    index.set(7);
+    expect(selection.selected.at(-1)).toBe(0xffffffff);
+
+    const factory = view.factory!;
+    const item = new FakeListItem(2);
+    factory.emit('bind', item);
+    expect(item.child!.properties.label).toBe('c');
+    factory.emit('unbind', item);
+    expect(item.child).toBeNull();
+    view.emit('activate', 2);
+    expect(chosen).toEqual([2]);
+    names.set(['b']);
+    expect(selection.properties.model.size).toBe(1);
+
+    host.destroy(view as unknown as GtkActor);
+    expect([view.model, view.factory]).toEqual([null, null]);
+    expect(() => runtime.element('GtkListView', {}, label('x'))).toThrow('shows the rows of one "@for (...; virtual)"');
+    names.set([]);
+    expect(() => runtime.element('GtkListView', {}, rows(() => label('none')))).toThrow('no place for "@empty"');
+  });
+
+  it('keeps the events of an element quiet while its own bindings are written', () => {
+    class FakeSwitch extends FakeWidget {
+      override set_property(name: string, value: unknown): void { super.set_property(name, value); this.emit(`notify::${name}`); }
+    }
+    const host = createGtkRenderHost(createGtk(), { components: { AppSwitch: FakeSwitch } });
+    const runtime = createGtplRenderRuntime(host);
+    const active = signal(false);
+    const received: unknown[] = [];
+    const widget = runtime.element('AppSwitch', { active: runtime.bind(() => active.get()), activeChange: (value: unknown) => received.push(value) }, undefined) as FakeSwitch;
+    active.set(true);
+    expect(received).toEqual([]);
+    widget.set_property('active', false);
+    expect(received).toEqual([false]);
+  });
+
+  it('accepts signal names in camelCase', () => {
+    const host = createGtkRenderHost(createGtk());
+    let stopped = 0;
+    const entry = host.element('GtkEntry', { stopSearch: () => { stopped++; } }, undefined) as FakeWidget;
+    entry.emit('stop-search');
+    expect(stopped).toBe(1);
   });
 
   it('shows the children of a component at its <ng-content />, bound to the template that wrote them', () => {

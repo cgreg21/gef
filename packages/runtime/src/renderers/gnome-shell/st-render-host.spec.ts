@@ -1011,6 +1011,56 @@ describe('createStRenderHost', () => {
     expect(label.properties.text).toBe('second');
   });
 
+  it('writes the text properties of a label on its Clutter.Text', () => {
+    const text = new FakeActor({});
+    class FakeLabel extends FakeActor { get_clutter_text(): FakeActor { return text; } }
+    const host = createStRenderHost({ ...createSt(), Label: FakeLabel } as never);
+    const runtime = createGtplRenderRuntime(host);
+    const wrap = signal(false);
+    runtime.element('StLabel', { ellipsize: 'end', textYAlign: 2, 'line-wrap': runtime.bind(() => wrap.get()) }, undefined);
+    expect(text.properties).toMatchObject({ ellipsize: 3, line_wrap: false, y_align: 2 });
+    wrap.set(true);
+    expect(text.properties.line_wrap).toBe(true);
+    expect(() => runtime.element('StLabel', { ellipsize: 'left' }, undefined)).toThrow('ellipsize must be');
+  });
+
+  it('gives the rows of a sole @for to a plain StWidget, which places them itself', () => {
+    const host = createStRenderHost(createSt());
+    const runtime = createGtplRenderRuntime(host);
+    const names = signal(['a', 'b']);
+    const rows = runtime.for(runtime.bind(() => names.get()), (name) => runtime.element('StLabel', { text: name }, undefined), (name) => name, () => runtime.fragment([]));
+    const canvas = runtime.element('StWidget', {}, rows) as FakeActor;
+    const shown = () => canvas.children.map((child) => (child as FakeActor).properties.text);
+    expect(shown()).toEqual(['a', 'b']);
+    names.set(['b', 'c']);
+    expect(shown()).toEqual(['b', 'c']);
+    canvas.destroy();
+    names.set(['d']);
+    expect(shown()).toEqual([]);
+  });
+
+  it('draws with the function of [draw], and again when it changes', () => {
+    const context = { $dispose: vi.fn() };
+    class FakeArea extends FakeActor {
+      get_context() { return context; }
+      get_surface_size() { return [30, 20] as const; }
+      queue_repaint = vi.fn();
+    }
+    const host = createStRenderHost({ ...createSt(), DrawingArea: FakeArea } as never);
+    const runtime = createGtplRenderRuntime(host);
+    const color = signal('red');
+    const drawn: unknown[] = [];
+    const area = runtime.element('StDrawingArea', {
+      draw: runtime.bind(() => { const value = color.get(); return (...args: unknown[]) => { drawn.push([value, ...args]); }; }),
+    }, undefined) as FakeArea;
+    area.emit('repaint');
+    color.set('blue');
+    expect(area.queue_repaint).toHaveBeenCalledTimes(2);
+    area.emit('repaint');
+    expect(drawn).toEqual([['red', context, 30, 20, area], ['blue', context, 30, 20, area]]);
+    expect(context.$dispose).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects unknown selectors', () => {
     const host = createStRenderHost(createSt());
     expect(() => host.element('Unknown', {}, host.fragment([]))).toThrow(/Unknown GNOME Shell component/);
@@ -1381,5 +1431,20 @@ describe('createStRenderHost', () => {
     host.destroy(root);
     expect(root.destroyed).toBe(true);
     expect(child.destroyed).toBe(true);
+  });
+
+  it('sets the theme states of an element', () => {
+    class FakeStateful extends FakeActor {
+      readonly states = new Set<string>();
+      add_style_pseudo_class(name: string): void { this.states.add(name); }
+      remove_style_pseudo_class(name: string): void { this.states.delete(name); }
+    }
+    const host = createStRenderHost({ ...createSt(), Button: FakeStateful });
+    const runtime = createGtplRenderRuntime(host);
+    const selected = signal(true);
+    const button = runtime.element('StButton', { 'state.selected': runtime.bind(() => selected.get()), 'state.drop': true }, undefined) as unknown as FakeStateful;
+    expect([...button.states]).toEqual(['selected', 'drop']);
+    selected.set(false);
+    expect([...button.states]).toEqual(['drop']);
   });
 });

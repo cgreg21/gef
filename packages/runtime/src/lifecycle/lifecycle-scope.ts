@@ -1,7 +1,7 @@
 import { ChromeActorManager } from '../chrome/chrome-actor-manager.js';
 import { AnimationManager } from '../animation/animation-manager.js';
 import { ResourceScope } from '../resources/resource-scope.js';
-import { disconnect } from '../resources/signal-disconnect.js';
+import { disconnect, type SignalEmitter } from '../resources/signal-disconnect.js';
 import type { TaskScheduler } from '../scheduling/task-scheduler.js';
 
 /**
@@ -19,6 +19,11 @@ export class LifecycleScope<T extends object = object> {
 
     add(cleanup: () => void): void {
         this.cleanup.add(cleanup);
+    }
+
+    /** Listens to a signal until the scope is destroyed, or until the returned function is called. */
+    connect(emitter: SignalEmitter, signal: string, callback: (...args: any[]) => unknown): () => void {
+        return this.cleanup.connect(emitter, signal, callback);
     }
 
     addSignal(

@@ -192,7 +192,7 @@ export function createGtplRenderRuntime<Node>(
       if (component) {
         const ref = mountComponent(component, injector, host, elementAttributes, children);
         const hostAttributes = Object.fromEntries(Object.entries(elementAttributes).filter(([name]) =>
-          (name === 'grow' && !component.inputs?.some(input => input.publicName === 'grow'))
+          ((name === 'grow' || name === 'slot') && !component.inputs?.some(input => input.publicName === name))
           || name === 'class' || name === 'className' || name === 'classBinding' || name.startsWith('class.')
           || name === 'style' || name === 'styleBinding' || name.startsWith('style.')));
         try {

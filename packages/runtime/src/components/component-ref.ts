@@ -13,9 +13,13 @@ import { createStandaloneScope, getCompiledRender } from './standalone.js';
 
 export interface ComponentLifecycle {
   onInit?(): void;
+  /** Runs once the template is rendered: `viewChild` queries are set. */
+  onViewInit?(): void;
   onDestroy?(): void;
   /** Angular-compatible name for `onInit`. */
   ngOnInit?(): void;
+  /** Angular-compatible name for `onViewInit`. */
+  ngAfterViewInit?(): void;
   /** Angular-compatible name for `onDestroy`. */
   ngOnDestroy?(): void;
 }
@@ -53,6 +57,11 @@ export interface ComponentRef<Instance, Node> {
   readonly injector: Injector;
   readonly view: GtplRenderView<Node>;
   readonly outputs: Readonly<Record<string, EventEmitter<unknown>>>;
+  /**
+   * The elements the template marks with `#name`, by name, as they are now (the first one of a repeated name): what
+   * the caller of a mounted component updates in place. Not reactive; `viewChild` is, inside the component.
+   */
+  refs<Refs extends object = Record<string, unknown>>(): Refs;
   onDestroy(callback: () => void): void;
   destroy(): void;
 }
@@ -120,11 +129,16 @@ function mountComponentUntracked<Instance, Node>(
         host.setHostAttributes(view.node, hostAttributes);
       }
     }
+    if (isComponentLifecycle(instance)) {
+      instance.onViewInit?.();
+      instance.ngAfterViewInit?.();
+    }
     return {
       instance,
       injector,
       view,
       outputs,
+      refs: <Refs extends object>() => untracked(() => view.refs.first()) as Refs,
       onDestroy: (callback) => { resources.add(callback); },
       destroy: () => resources.dispose(),
     };
@@ -202,6 +216,6 @@ function isBinding(value: unknown): value is { get(): unknown } {
 
 function isComponentLifecycle(value: unknown): value is ComponentLifecycle {
   return typeof value === 'object' && value !== null
-    && ['onInit', 'onDestroy', 'ngOnInit', 'ngOnDestroy'].some((name) =>
+    && ['onInit', 'onViewInit', 'onDestroy', 'ngOnInit', 'ngAfterViewInit', 'ngOnDestroy'].some((name) =>
       typeof (value as Record<string, unknown>)[name] === 'function');
 }

@@ -1,3 +1,5 @@
+import { disconnect, type SignalEmitter } from './signal-disconnect.js';
+
 /**
  * Owns cleanup callbacks for resources created by one runtime object.
  *
@@ -19,6 +21,16 @@ export class ResourceScope {
     }
 
     this.#cleanups.push(cleanup);
+  }
+
+  /**
+   * Listens to a signal until the scope is disposed, or until the returned function is called. Nothing is
+   * disconnected from an actor that was destroyed meanwhile: its handlers are already gone.
+   */
+  connect(emitter: SignalEmitter, signal: string, callback: (...args: any[]) => unknown): () => void {
+    const cleanup = disconnect(emitter, emitter.connect(signal, callback));
+    this.add(cleanup);
+    return cleanup;
   }
 
   dispose(): void {

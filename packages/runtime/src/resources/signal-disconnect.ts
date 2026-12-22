@@ -1,3 +1,9 @@
+/** An object with GObject signals. */
+export interface SignalEmitter {
+  connect(signal: string, callback: (...args: any[]) => any): number;
+  disconnect(id: number): void;
+}
+
 type Emitter = { disconnect(id: number): void };
 type Watchable = { connect?(signal: string, callback: () => void): number; get_stage?: unknown };
 

@@ -36,6 +36,20 @@ function createHost(): GtplRenderHost<Node> {
 }
 
 describe('view queries', () => {
+  it('are set when onViewInit runs', () => {
+    const calls: unknown[] = [];
+    class Form {
+      readonly entry = viewChild<Node>('entry');
+      onInit(): void { calls.push(this.entry()); }
+      onViewInit(): void { calls.push(this.entry()?.kind); }
+    }
+    mountComponent<Form, Node>({
+      create: () => new Form(),
+      render: (_form, runtime) => runtime.element('GtkEntry', { '#entry': true }, undefined),
+    }, new Injector(), createHost());
+    expect(calls).toEqual([undefined, 'GtkEntry']);
+  });
+
   it('finds #references in the component template and follows @if', () => {
     const shown = signal(true);
     class Form {
@@ -57,6 +71,7 @@ describe('view queries', () => {
     expect(ref.instance.entry()?.kind).toBe('GtkEntry');
     expect(ref.instance.labels()).toHaveLength(2);
     expect(() => ref.instance.missing()).toThrow('matched no element');
+    expect(ref.refs()).toEqual({ entry: ref.instance.entry(), label: ref.instance.labels()[0] });
     shown.set(false);
     expect(ref.instance.labels()).toHaveLength(1);
     ref.destroy();

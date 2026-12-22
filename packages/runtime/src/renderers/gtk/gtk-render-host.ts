@@ -3,7 +3,10 @@ import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
 import { ResourceScope } from '../../resources/resource-scope.js';
-import { classNames, mergeStyleDeclarations, styleDeclarations, styleText } from '../gtpl-bindings.js';
+import { connectGtkCairoDraw, type GtkCairoDrawingArea } from '../../platform/cairo.js';
+import { mountDrawing } from '../drawing.js';
+import { placesOf, syncPlaces } from './gtk-places.js';
+import { classNames, eventSignal, mergeStyleDeclarations, styleDeclarations, styleText } from '../gtpl-bindings.js';
 
 export interface GtkActor {
   append?(child: GtkActor): void;
@@ -111,6 +114,10 @@ export interface GtkNamespace {
   readonly PasswordEntry?: GtkWidgetConstructor;
   readonly SearchEntry?: GtkWidgetConstructor;
   readonly Scale?: GtkWidgetConstructor;
+  readonly MenuButton?: GtkWidgetConstructor;
+  readonly Popover?: GtkWidgetConstructor;
+  readonly GridView?: GtkWidgetConstructor;
+  readonly SingleSelection?: GtkWidgetConstructor;
   /** Used by `@for (...; virtual)`. */
   readonly ListView?: GtkWidgetConstructor;
   readonly NoSelection?: GtkWidgetConstructor;
@@ -130,6 +137,12 @@ export interface AdwNamespace {
   readonly Banner?: GtkWidgetConstructor;
   readonly HeaderBar?: GtkWidgetConstructor;
   readonly ToolbarView?: GtkWidgetConstructor;
+  readonly NavigationPage?: GtkWidgetConstructor;
+  readonly NavigationSplitView?: GtkWidgetConstructor;
+  readonly OverlaySplitView?: GtkWidgetConstructor;
+  readonly StatusPage?: GtkWidgetConstructor;
+  readonly ToastOverlay?: GtkWidgetConstructor;
+  readonly Clamp?: GtkWidgetConstructor;
 }
 
 export interface GtkRenderHostOptions {
@@ -324,6 +337,11 @@ function makeBox(Gtk: GtkNamespace, options: GtkRenderHostOptions): GtkActor {
   return new Gtk.Box(properties);
 }
 
+/** The rows of a `@for (...; virtual)`; `show` gives them to a list or grid view, with its highlighted row. */
+interface VirtualRows {
+  show(view: GtkActor, selected: unknown, scope: ResourceScope): void;
+}
+
 /** Creates a GTK4/libadwaita host. Gtk and Adw namespaces are supplied by the preferences process. */
 export function createGtkRenderHost(
   Gtk: GtkNamespace,
@@ -358,6 +376,10 @@ export function createGtkRenderHost(
     ...(Gtk.PasswordEntry ? { GtkPasswordEntry: Gtk.PasswordEntry } : {}),
     ...(Gtk.SearchEntry ? { GtkSearchEntry: Gtk.SearchEntry } : {}),
     ...(Gtk.Scale ? { GtkScale: Gtk.Scale } : {}),
+    ...(Gtk.MenuButton ? { GtkMenuButton: Gtk.MenuButton } : {}),
+    ...(Gtk.Popover ? { GtkPopover: Gtk.Popover } : {}),
+    ...(Gtk.ListView ? { GtkListView: Gtk.ListView } : {}),
+    ...(Gtk.GridView ? { GtkGridView: Gtk.GridView } : {}),
     ...(options.adw?.PreferencesPage ? { AdwPreferencesPage: options.adw.PreferencesPage } : {}),
     ...(options.adw?.PreferencesGroup ? { AdwPreferencesGroup: options.adw.PreferencesGroup } : {}),
     ...(options.adw?.ActionRow ? { AdwActionRow: options.adw.ActionRow } : {}),
@@ -370,6 +392,12 @@ export function createGtkRenderHost(
     ...(options.adw?.Banner ? { AdwBanner: options.adw.Banner } : {}),
     ...(options.adw?.HeaderBar ? { AdwHeaderBar: options.adw.HeaderBar } : {}),
     ...(options.adw?.ToolbarView ? { AdwToolbarView: options.adw.ToolbarView } : {}),
+    ...(options.adw?.NavigationPage ? { AdwNavigationPage: options.adw.NavigationPage } : {}),
+    ...(options.adw?.NavigationSplitView ? { AdwNavigationSplitView: options.adw.NavigationSplitView } : {}),
+    ...(options.adw?.OverlaySplitView ? { AdwOverlaySplitView: options.adw.OverlaySplitView } : {}),
+    ...(options.adw?.StatusPage ? { AdwStatusPage: options.adw.StatusPage } : {}),
+    ...(options.adw?.ToastOverlay ? { AdwToastOverlay: options.adw.ToastOverlay } : {}),
+    ...(options.adw?.Clamp ? { AdwClamp: options.adw.Clamp } : {}),
     ...options.components,
   };
   const resources = new WeakMap<GtkActor, ResourceScope>();
@@ -379,6 +407,45 @@ export function createGtkRenderHost(
   /** Boxes made by `@for`: a Flex that holds one forwards its axis and gap to it (see `repeat`). */
   const repeats = new WeakSet<GtkActor>();
   const growth = new FlexWeights<GtkActor>();
+  /** The boxes of fragments and blocks (`@if`, `@switch`, `@for`): they stand for their children. */
+  const structural = new WeakSet<GtkActor>();
+  /** Structural boxes whose children were handed to the container around them, with what tells it of a change. */
+  const opened = new WeakMap<GtkActor, () => void>();
+  /** The rows of each `@for (...; virtual)`, for the GtkListView or GtkGridView that shows them itself. */
+  const virtualRows = new WeakMap<GtkActor, VirtualRows>();
+  /** The `slot` of a child: its place in its container. */
+  const slots = new WeakMap<GtkActor, string>();
+
+  /** The widgets a node stands for: itself, or the content of a structural box, which gives them up. */
+  const widgetsOf = (node: GtkActor, changed: () => void): GtkActor[] => {
+    if (!structural.has(node)) return [node];
+    const content = children.get(node) ?? [];
+    if (!opened.has(node)) {
+      for (const child of content) removeChild(node, child);
+      opened.set(node, changed);
+    }
+    return content.flatMap((child) => widgetsOf(child, changed));
+  };
+
+  /** Puts the widgets of `child` directly in a container, and keeps them in sync when its blocks change. */
+  const fill = (child: GtkActor, sync: (current: GtkActor[], next: GtkActor[]) => void): void => {
+    let shown: GtkActor[] = [];
+    const update = (): void => {
+      const next = widgetsOf(child, update);
+      sync(shown, next);
+      shown = next;
+    };
+    update();
+  };
+
+  /** Replaces the content of a block; the caller destroys what left it. */
+  const replaceContent = (box: GtkActor, current: GtkActor[], next: GtkActor[]): GtkActor[] => {
+    const changed = opened.get(box);
+    if (!changed) return syncRepeatChildren(box, current, next);
+    children.set(box, next);
+    changed();
+    return next;
+  };
 
   const own = (actor: GtkActor, scope: ResourceScope): void => {
     resources.set(actor, scope);
@@ -398,6 +465,7 @@ export function createGtkRenderHost(
 
   const makeDynamicBox = (update: (box: GtkActor, scope: ResourceScope) => void): GtkActor => {
     const box = makeBox(Gtk, options);
+    structural.add(box);
     const scope = new ResourceScope();
     own(box, scope);
     try {
@@ -413,6 +481,7 @@ export function createGtkRenderHost(
     setProperty: (actor, property, value) => setProperty(actor, property, value, options.api ?? 'gjs'),
     setHostAttributes(actor, attributes) {
       if ('grow' in attributes) growth.set(actor, attributes.grow);
+      if ('slot' in attributes) slots.set(actor, String(attributes.slot));
       const scope = resources.get(actor);
       if (!scope) throw new Error('Component host attributes require a single managed native root widget.');
       const classes = classNames(attributes.class ?? attributes.className);
@@ -512,6 +581,8 @@ export function createGtkRenderHost(
       const isSelect = name === 'GtkDropDown' && Object.prototype.hasOwnProperty.call(attributes, 'options');
       const isTextArea = name === 'GtkTextView' && Object.prototype.hasOwnProperty.call(attributes, 'text');
       const isPasswordInput = name === 'GtkPasswordEntry' && Object.prototype.hasOwnProperty.call(attributes, 'text');
+      const isDrawing = name === 'GtkDrawingArea';
+      const isVirtualView = name === 'GtkListView' || name === 'GtkGridView';
       const isSlider = name === 'GtkScale' && Object.prototype.hasOwnProperty.call(attributes, 'value');
       const sliderValue = isSlider ? attributes.value : undefined;
       const sliderChange = isSlider ? attributes.valueChange : undefined;
@@ -523,7 +594,10 @@ export function createGtkRenderHost(
       const selectValue = isSelect ? attributes.value : undefined;
       const selectChange = isSelect ? attributes.valueChange : undefined;
       for (const [attribute, value] of Object.entries(attributes)) {
-        if (attribute === 'grow') continue;
+        if (attribute === 'grow' || attribute === 'slot') continue;
+        if (isDrawing && attribute === 'draw') continue;
+        if (attribute.startsWith('state.')) throw new Error(`"${attribute}" is a theme state of the GNOME Shell; GTK widgets set theirs themselves.`);
+        if (isVirtualView && attribute === 'selected') continue;
         if (name === 'Flex' && attribute === 'wrap') continue;
         if (name === 'Flex' && flexAttributes.has(attribute)) continue;
         if (isSelect && ['options', 'value', 'valueChange'].includes(attribute)) continue;
@@ -584,7 +658,7 @@ export function createGtkRenderHost(
         if (name === 'Grid' && attribute === 'gap') { properties[propertyName('row-spacing', options.api)] = normalized; properties[propertyName('column-spacing', options.api)] = normalized; continue; }
         const typedValue = normalizeGtkProperty(name, property, normalized);
         if (isGtplBinding(typedValue)) bindings.push([property, typedValue]);
-        else if (typeof typedValue === 'function') events.push([property, typedValue as (...args: unknown[]) => unknown]);
+        else if (typeof typedValue === 'function') events.push([attribute, typedValue as (...args: unknown[]) => unknown]);
         else properties[propertyName(property, options.api)] = typedValue;
       }
 
@@ -712,6 +786,7 @@ export function createGtkRenderHost(
       own(actor, scope);
       try {
         if ('grow' in attributes) growth.set(actor, attributes.grow);
+        if ('slot' in attributes) slots.set(actor, String(attributes.slot));
         if (styleValue !== undefined || styleBindingValue !== undefined || styleBindings.length) {
           const context = actor.get_style_context?.();
           if (!Gtk.CssProvider || !context) throw new Error('GTK style attributes require Gtk.CssProvider and Gtk.Widget.get_style_context().');
@@ -758,10 +833,12 @@ export function createGtkRenderHost(
         };
         if (classBindings.length > 0) scope.add(effect(syncClasses));
         syncClasses();
+        // Events report the user and the widget, not the value a binding of this element writes.
+        let writing = 0;
         for (const [signal, handler] of events) {
           const property = twoWayProperty(signal);
-          scope.add(connectSignal(actor, property ? notifySignal(property) : signal, (_source, ...args) =>
-            property ? handler(readProperty(actor, property, options.api ?? 'gjs')) : handler(args.length <= 1 ? args[0] : args)));
+          scope.add(connectSignal(actor, property ? notifySignal(property) : eventSignal(signal), (_source, ...args) =>
+            writing > 0 ? undefined : property ? handler(readProperty(actor, property, options.api ?? 'gjs')) : handler(args.length <= 1 ? args[0] : args)));
         }
         for (const [property, binding] of bindings) {
           let previous: unknown;
@@ -771,9 +848,14 @@ export function createGtkRenderHost(
             if (initialized && Object.is(value, previous)) return;
             initialized = true;
             previous = value;
-            setProperty(actor, property, value, options.api ?? 'gjs');
+            writing++;
+            try { setProperty(actor, property, value, options.api ?? 'gjs'); }
+            finally { writing--; }
           }));
         }
+        if (isDrawing && 'draw' in attributes) mountDrawing(attributes.draw, scope, (draw) =>
+          connectGtkCairoDraw(actor as unknown as GtkCairoDrawingArea, (context, width, height) => draw(context, width, height, actor), scope));
+        const places = child && !items ? placesOf(actor) : undefined;
         if (items) {
           const nodes = items;
           if (child && fragmentNodes) {
@@ -864,22 +946,18 @@ export function createGtkRenderHost(
             if (!actor.attach) throw new Error('This GTK Grid widget does not support child placement.');
             nodes.forEach((node, index) => actor.attach!(node, index % gridColumns, Math.floor(index / gridColumns), 1, 1));
           }
-        } else if (child && name === 'GtkBox' && fragments.has(child)
-          && !bindings.some(([property]) => ['orientation', 'spacing', 'homogeneous'].includes(property))
-          && !readProperty(actor, 'homogeneous', options.api ?? 'gjs')
-          && readProperty(actor, 'orientation', options.api ?? 'gjs') === readProperty(child, 'orientation', options.api ?? 'gjs')
-          && readProperty(actor, 'spacing', options.api ?? 'gjs') === readProperty(child, 'spacing', options.api ?? 'gjs')) {
-          // A fragment laid out like its GtkBox parent adds nothing: move its widgets into
-          // the parent and drop the extra box (one widget less to measure and draw).
-          const nodes = children.get(child) ?? [];
-          for (const node of nodes) {
-            removeChild(child, node);
-            addChild(actor, node);
-          }
-          children.set(child, []);
-          fragments.delete(child);
-          disposeWidget(child, false);
-          children.set(actor, nodes);
+        } else if (isVirtualView) {
+          const rows = child && virtualRows.get(child);
+          if (!rows) throw new Error(`${name} shows the rows of one "@for (...; virtual)" and nothing else.`);
+          rows.show(actor, attributes.selected, scope);
+          children.set(actor, [child]);
+        } else if (child && (name === 'GtkBox' || name === 'Sidebar')) {
+          // The box lays out the content of its blocks itself, with its own orientation and spacing.
+          fill(child, (current, next) => { syncRepeatChildren(actor, current, next); });
+          children.set(actor, [child]);
+        } else if (child && places) {
+          fill(child, (current, next) => syncPlaces(actor, places, (node) => slots.get(node) ?? '', current, next));
+          children.set(actor, [child]);
         } else if (child) {
           addChild(actor, child);
           children.set(actor, [child]);
@@ -917,6 +995,7 @@ export function createGtkRenderHost(
         for (const node of nodes) { addChild(box, node); added.push(node); }
         children.set(box, added);
         fragments.add(box);
+        structural.add(box);
         return box;
       } catch (error) {
         children.set(box, added);
@@ -927,6 +1006,7 @@ export function createGtkRenderHost(
     repeat(state: GtplBinding<GtplRepeatState<GtkActor>>) {
       const box = makeBox(Gtk, options);
       repeats.add(box);
+      structural.add(box);
       const scope = new ResourceScope();
       own(box, scope);
       let previousItems: GtplRepeatItem<GtkActor>[] = [];
@@ -959,7 +1039,7 @@ export function createGtkRenderHost(
             const unchanged = previousItems.length === nextItems.length
               && previousItems.every((item, index) => item.node === nextItems[index]?.node);
             if (!unchanged || previousEmpty !== nextState.empty) {
-              mountedChildren = syncRepeatChildren(box, mountedChildren, nextChildren);
+              mountedChildren = replaceContent(box, mountedChildren, nextChildren);
               for (const previous of oldByKey.values()) if (previous.node) disposeWidget(previous.node);
               if (previousEmpty && previousEmpty !== nextState.empty) disposeWidget(previousEmpty);
             }
@@ -1009,6 +1089,15 @@ export function createGtkRenderHost(
       let items: readonly GtplRepeatItem<GtkActor>[] = [];
       let empty: GtkActor | undefined;
       const rows = new Map<unknown, GtkActor>();
+      let changed = (): void => {};
+      let handedOver = false;
+      /** Without `@empty`, the block gives an empty fragment. */
+      const dropEmpty = (node: GtkActor | undefined): void => {
+        if (!node) return;
+        const written = !fragments.has(node) || children.get(node)?.length;
+        disposeWidget(node, false);
+        if (written) throw new Error('A GtkListView or a GtkGridView has no place for "@empty".');
+      };
       // Rows are created when GTK shows a list item and destroyed when it scrolls away.
       const unbind = (listItem: unknown): void => {
         const row = rows.get(listItem);
@@ -1031,6 +1120,46 @@ export function createGtkRenderHost(
       scope.add(() => { if (empty) disposeWidget(empty, false); });
       call(scrolled, 'set_child', list);
       let showingList = true;
+      virtualRows.set(scrolled, {
+        show(view, selected, viewScope) {
+          handedOver = true;
+          dropEmpty(empty);
+          empty = undefined;
+          call(scrolled, 'set_child', null);
+          call(list, 'set_model', null);
+          call(list, 'set_factory', null);
+          if (selected === undefined) call(view, 'set_model', new Gtk.NoSelection!({ model }));
+          else {
+            if (!Gtk.SingleSelection) throw new Error('[selected] requires Gtk.SingleSelection.');
+            const selection = new Gtk.SingleSelection({ autoselect: false, [propertyName('can-unselect', options.api)]: true, model });
+            call(view, 'set_model', selection);
+            let index = -1;
+            changed = () => {
+              const shown = index >= 0 && index < items.length;
+              call(selection, 'set_selected', shown ? index : 0xffffffff);
+              if (shown) scrollTo(view, () => index);
+            };
+            if (isGtplBinding(selected)) viewScope.add(effect(() => { index = Number(selected.get()); changed(); }));
+            else { index = Number(selected); changed(); }
+          }
+          call(view, 'set_factory', factory);
+          // The view lets its rows go now: later, the garbage collector would call the factory from its sweep.
+          viewScope.add(() => { call(view, 'set_model', null); call(view, 'set_factory', null); });
+        },
+      });
+      // A view scrolls only once it has a size: wait for it, one waiting callback at a time.
+      let waiting = false;
+      const scrollTo = (view: GtkActor, position: () => number): void => {
+        if (waiting) return;
+        waiting = true;
+        call(view, 'add_tick_callback', () => {
+          if (disposed.has(view)) return waiting = false;
+          if (!(call(view, 'get_height') as number)) return true;
+          waiting = false;
+          if (position() >= 0 && position() < items.length) call(view, 'scroll_to', position(), 0, null);
+          return false;
+        });
+      };
       try {
         scope.add(effect(() => {
           const next = state.get();
@@ -1044,7 +1173,14 @@ export function createGtkRenderHost(
           const removed = items.length - prefix - suffix;
           const added = next.items.length - prefix - suffix;
           items = next.items;
-          if (removed > 0 || added > 0) call(model, 'splice', prefix, removed, new Array<string>(added).fill(''));
+          if (removed > 0 || added > 0) {
+            call(model, 'splice', prefix, removed, new Array<string>(added).fill(''));
+            changed();
+          }
+          if (handedOver) {
+            dropEmpty(next.empty);
+            return;
+          }
           const wantList = next.items.length > 0 || !next.empty;
           if (!wantList && next.empty !== empty) {
             if (empty) disposeWidget(empty, false);
@@ -1073,11 +1209,8 @@ export function createGtkRenderHost(
           const next = value ? render(value) : fallback();
           if (next === current) return;
           try {
-            addChild(box, next);
-            if (current) {
-              removeChild(box, current);
-              disposeWidget(current);
-            }
+            replaceContent(box, current ? [current] : [], [next]);
+            if (current) disposeWidget(current);
             children.set(box, [next]);
             current = next;
           } catch (error) {
@@ -1096,11 +1229,8 @@ export function createGtkRenderHost(
           const next = selected?.render() ?? renderDefault?.() ?? makeBox(Gtk, options);
           if (next === current) return;
           try {
-            addChild(box, next);
-            if (current) {
-              removeChild(box, current);
-              disposeWidget(current);
-            }
+            replaceContent(box, current ? [current] : [], [next]);
+            if (current) disposeWidget(current);
             children.set(box, [next]);
             current = next;
           } catch (error) {

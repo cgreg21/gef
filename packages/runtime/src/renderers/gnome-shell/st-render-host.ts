@@ -3,7 +3,9 @@ import { syncAppendedChildren, syncIndexedChildren } from '../repeat-children.js
 import { isGtplBinding, type GtplBinding, type GtplRenderHost, type GtplRepeatItem, type GtplRepeatState } from '../../rendering/gtpl-runtime.js';
 import { effect } from '../../reactivity/signal.js';
 import { ResourceScope } from '../../resources/resource-scope.js';
-import { classNames, mergeStyleDeclarations, styleDeclarations, styleText } from '../gtpl-bindings.js';
+import { connectStCairoDraw, type StCairoDrawingArea } from '../../platform/cairo.js';
+import { mountDrawing } from '../drawing.js';
+import { classNames, eventSignal, mergeStyleDeclarations, styleDeclarations, styleText } from '../gtpl-bindings.js';
 
 export interface StActor {
   add_child?(child: StActor): void;
@@ -15,6 +17,8 @@ export interface StActor {
   set_child?(child: StActor | null): void;
   set_property(name: string, value: unknown): void;
   set_style?(style: string): void;
+  add_style_pseudo_class?(name: string): void;
+  remove_style_pseudo_class?(name: string): void;
   get_property?(name: string): unknown;
   get_layout_manager?(): { set_homogeneous?(value: boolean): void };
   connect(signal: string, callback: (actor: StActor, ...args: unknown[]) => unknown): number;
@@ -134,6 +138,16 @@ function alignValue(value: unknown): number {
   return alignment;
 }
 
+/** `[lineWrap]`, `ellipsize="end"`…: St keeps them on the Clutter.Text inside a label or an entry. */
+const TEXT_PROPERTIES = new Set(['ellipsize', 'line_wrap', 'line_wrap_mode', 'line_alignment', 'single_line_mode', 'text_y_align']);
+
+function ellipsizeValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const mode = ['none', 'start', 'middle', 'end'].indexOf(value);
+  if (mode < 0) throw new Error('ellipsize must be "none", "start", "middle" or "end".');
+  return mode;
+}
+
 function setFlexHomogeneous(actor: StActor, value: boolean): void {
   const layout = actor.get_layout_manager?.();
   if (!layout?.set_homogeneous) throw new Error('This St Flex widget does not support homogeneous sizing.');
@@ -209,6 +223,8 @@ export function createStRenderHost(
   const destroyed = new WeakSet<StActor>();
   const actorResources = new WeakMap<StActor, ResourceScope>();
   const fragmentChildren = new WeakMap<StActor, readonly StActor[]>();
+  /** The boxes of `@for`: a plain StWidget takes their rows, to place them by its own layout manager. */
+  const repeatRows = new WeakMap<StActor, (container: StActor) => void>();
   /**
    * The boxes that stand in for the content of an `@if`, a `@switch`, an `@for` or a fragment: their content is laid
    * out as if it were in the parent Flex itself, so they take its direction, now and when it changes.
@@ -395,6 +411,7 @@ export function createStRenderHost(
     onDestroy: (actor, callback) => {
       // A component may use a fragment as its lifecycle root. Keep that root intact.
       fragmentChildren.delete(actor);
+      repeatRows.delete(actor);
       actor.connect('destroy', () => {
         destroyed.add(actor);
         callback();
@@ -414,12 +431,15 @@ export function createStRenderHost(
       const properties: Record<string, unknown> = {};
       const events: Array<[string, (...args: unknown[]) => unknown]> = [];
       const bindings: Array<[string, GtplBinding<unknown>]> = [];
+      /** Properties of the Clutter.Text of a label or an entry. */
+      const textProperties: Array<[string, unknown]> = [];
       let styleValue: unknown;
       let refValue: unknown;
       let styleBindingValue: unknown;
       const classes: string[] = [];
       const classBindings: Array<{ name?: string; binding: GtplBinding<unknown> }> = [];
       const styleBindings: Array<{ name: string; unit?: string | undefined; binding: GtplBinding<unknown> }> = [];
+      const states: Array<[string, unknown]> = [];
       let gridColumns = 2;
       let gridGap = 0;
       const selectOptions = name === 'StSelect' ? attributes.options : undefined;
@@ -450,6 +470,7 @@ export function createStRenderHost(
           else if (value) classes.push(attribute.slice(6));
           continue;
         }
+        if (attribute.startsWith('state.')) { states.push([attribute.slice(6), value]); continue; }
         if (attribute.startsWith('style.')) {
           const parts = attribute.slice(6).split('.');
           const unit = parts.length > 1 ? parts.pop() : undefined;
@@ -489,6 +510,11 @@ export function createStRenderHost(
             } satisfies GtplBinding<unknown>]);
             else properties[property] = booleanValue('expand', value);
           }
+          continue;
+        }
+        if (name === 'StDrawingArea' && attribute === 'draw') continue;
+        if ((name === 'StLabel' || name === 'StEntry') && TEXT_PROPERTIES.has(propertyName(attribute))) {
+          textProperties.push([propertyName(attribute), value]);
           continue;
         }
         if (isGtplBinding(value)) bindings.push([propertyName(attribute), value]);
@@ -664,9 +690,20 @@ export function createStRenderHost(
             menu.actor.destroy();
           });
         }
+        for (const [state, value] of states) {
+          if (!actor.add_style_pseudo_class || !actor.remove_style_pseudo_class) throw new Error(`${name} has no theme states for "state.${state}".`);
+          const write = (active: unknown): void => { if (active) actor.add_style_pseudo_class!(state); else actor.remove_style_pseudo_class!(state); };
+          if (isGtplBinding(value)) resources.add(effect(() => write(value.get())));
+          else write(value === true || value === 'true');
+        }
+        if (name === 'StDrawingArea' && 'draw' in attributes) mountDrawing(attributes.draw, resources, (draw) =>
+          connectStCairoDraw(actor as unknown as StCairoDrawingArea, (context, width, height) => draw(context, width, height, actor), resources));
+        // Events report the user and the actor, not the value a binding of this element writes.
+        let writing = 0;
         for (const [signal, handler] of events) {
           const property = twoWayProperty(signal);
-          const id = actor.connect(property ? notifySignal(property) : signal, (_source, ...args) => {
+          const id = actor.connect(property ? notifySignal(property) : eventSignal(signal), (_source, ...args) => {
+            if (writing > 0) return undefined;
             if (property) return handler(readProperty(actor, property));
             const event = args.length <= 1 ? args[0] : args;
             return handler(event);
@@ -692,8 +729,22 @@ export function createStRenderHost(
             if (initialized && Object.is(value, previous)) return;
             initialized = true;
             previous = value;
-            setBoundProperty(property, value);
+            writing++;
+            try { setBoundProperty(property, value); }
+            finally { writing--; }
           }));
+        }
+        if (textProperties.length > 0) {
+          const text = (actor as StActor & { get_clutter_text?: () => StActor }).get_clutter_text?.()
+            ?? readProperty(actor, 'clutter-text') as StActor | undefined;
+          if (!text) throw new Error(`${name} requires its native Clutter.Text actor.`);
+          for (const [property, value] of textProperties) {
+            const write = (next: unknown): void => text.set_property(
+              // `yAlign` places the label itself; `textYAlign` places its text in a taller label.
+              property === 'text_y_align' ? 'y_align' : property, property === 'ellipsize' ? ellipsizeValue(next) : next);
+            if (isGtplBinding(value)) resources.add(effect(() => write(value.get())));
+            else write(value === 'true' ? true : value === 'false' ? false : value);
+          }
         }
         if (items) {
           const nodes = items;
@@ -783,6 +834,8 @@ export function createStRenderHost(
               appendChildren(row, nodes.slice(index, index + gridColumns));
             }
           }
+        } else if (name === 'StWidget' && children && repeatRows.has(children)) {
+          repeatRows.get(children)!(actor);
         } else if (name === 'StWidget' && children && fragmentChildren.has(children)) {
           // A plain widget places its children by its layout manager (a stack, for example), so it holds them itself.
           const nodes = fragmentChildren.get(children)!;
@@ -835,12 +888,19 @@ export function createStRenderHost(
       let previousEmpty: StActor | undefined;
       let mountedChildren: StActor[] = [];
       let axis: number | undefined;
+      let container = actor;
+      repeatRows.set(actor, (next) => {
+        for (const child of mountedChildren) { actor.remove_child?.(child); next.add_child?.(child); }
+        container = next;
+        next.connect('destroy', () => { resources.dispose(); });
+        destroyActor(actor);
+      });
       axisFollowers.set(actor, value => {
         axis = value;
         actor.set_property('orientation', value);
         for (const child of mountedChildren) followAxis(child, value);
       });
-      actor.connect('destroy', () => { destroyed.add(actor); resources.dispose(); });
+      actor.connect('destroy', () => { destroyed.add(actor); if (container === actor) resources.dispose(); });
       try {
         resources.add(effect(() => {
         const nextState = state.get();
@@ -868,7 +928,7 @@ export function createStRenderHost(
           const unchanged = previousItems.length === nextItems.length
             && previousItems.every((item, index) => item.node === nextItems[index]?.node);
           if (!unchanged || previousEmpty !== nextState.empty) {
-            mountedChildren = syncRepeatChildren(actor, mountedChildren, nextChildren);
+            mountedChildren = syncRepeatChildren(container, mountedChildren, nextChildren);
             for (const previous of oldByKey.values()) if (previous.node) destroyActor(previous.node);
             if (previousEmpty && previousEmpty !== nextState.empty) destroyActor(previousEmpty);
             for (const child of mountedChildren) followAxis(child, axis);

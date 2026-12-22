@@ -7,7 +7,7 @@ export interface TaskSchedulerBackend {
     remove(sourceId: number): void;
 }
 
-/** Owns keyed one-shot tasks and prevents callbacks after disposal. */
+/** Owns keyed tasks, one per key, and prevents callbacks after disposal. */
 export class TaskScheduler {
     private readonly sources = new Map<string, number>();
     private readonly generations = new Map<string, symbol>();
@@ -21,6 +21,26 @@ export class TaskScheduler {
 
     idle(key: string, callback: () => void): void {
         this.schedule(key, done => this.backend.idle(done), callback);
+    }
+
+    /** As `timeout`, but a task already waiting under the key keeps its time: a burst of calls runs once. */
+    timeoutOnce(key: string, delayMs: number, callback: () => void): void {
+        if (!this.has(key)) this.timeout(key, delayMs, callback);
+    }
+
+    /** As `idle`, but a task already waiting under the key stays in place. */
+    idleOnce(key: string, callback: () => void): void {
+        if (!this.has(key)) this.idle(key, callback);
+    }
+
+    /** Runs the callback every `periodMs`, until the key is cancelled or scheduled again. */
+    interval(key: string, periodMs: number, callback: () => void): void {
+        this.schedule(key, done => this.backend.timeout(periodMs, done), callback, true);
+    }
+
+    /** Whether a task waits under the key. */
+    has(key: string): boolean {
+        return this.generations.has(key);
     }
 
     cancel(key: string): void {
@@ -49,6 +69,7 @@ export class TaskScheduler {
         key: string,
         createSource: (callback: () => boolean) => number,
         callback: () => void,
+        repeat = false,
     ): void {
         if (this.destroyed)
             return;
@@ -80,6 +101,11 @@ export class TaskScheduler {
             if (this.destroyed || this.generations.get(key) !== generation ||
                 this.sources.get(key) !== sourceId)
                 return false;
+            if (repeat) {
+                run();
+                // The callback may have cancelled or replaced its own task.
+                return this.sources.get(key) === sourceId;
+            }
             this.sources.delete(key);
             this.generations.delete(key);
             run();

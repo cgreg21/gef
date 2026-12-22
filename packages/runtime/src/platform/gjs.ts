@@ -1,4 +1,5 @@
 import { ResourceScope } from '../resources/resource-scope.js';
+import { disconnect } from '../resources/signal-disconnect.js';
 
 export interface GLibNamespace {
   readonly PRIORITY_DEFAULT: number;
@@ -72,15 +73,9 @@ export function connectGObjectSignal(
   callback: (...args: unknown[]) => unknown,
   scope?: ResourceScope,
 ): () => void {
-  const handlerId = source.connect(signal, callback);
-  let connected = true;
-  const disconnect = () => {
-    if (!connected) return;
-    connected = false;
-    source.disconnect(handlerId);
-  };
-  scope?.add(disconnect);
-  return disconnect;
+  const cleanup = disconnect(source, source.connect(signal, callback));
+  scope?.add(cleanup);
+  return cleanup;
 }
 
 export interface GioDBusConnection {

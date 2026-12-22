@@ -17,6 +17,11 @@ export class TemplateRefs {
     return entry;
   }
 
+  /** The first value of every name that has one. */
+  first(): Record<string, unknown> {
+    return Object.fromEntries([...this.#entries].flatMap(([name, entry]) => entry().length ? [[name, entry()[0]]] : []));
+  }
+
   /** Registers a value and returns a function that removes it. */
   add(name: string, value: unknown): () => void {
     const entry = this.get(name);

@@ -9,6 +9,7 @@ Breaking changes:
 
 - The Shell UI layer no longer exports the rounded backdrop, its blur shaders and the window capture (`rounded-backdrop`, `backdrop-shaders`, `window-capture`), and `configureShell` no longer takes `Main`, `Meta`, `Mtk` and `Cogl`. Native window blur is still available.
 - `gef package` bundles the entry modules of extensions and g-os widgets with esbuild, a new dependency, instead of copying the framework source tree. Bundles are tree-shaken and stay readable.
+- `drawTrafficGraph(samples)` returns the function to give to `[draw]`, instead of drawing on the area it received.
 - g-os widgets can no longer declare configuration fields named `text-shadow` or `icon-shadow`: g-os reserves these keys.
 
 Added:
@@ -18,11 +19,26 @@ Added:
 - `gef package` packages a g-os widget project itself after `npm run build`, as it does for extensions.
 - Runtime: `GosUtilityWidget`, `fitOnResize`, `refitOnResize`, `copyFileTree`, calendar month arithmetic, clamping, rectangle containment and a minutes:seconds format.
 - Content projection: a component template shows the children of its element at `<ng-content />`, and `mountDecoratedComponent` accepts a `content` node. Children given to a component without `<ng-content />` are now an error; they were silently dropped.
+- GTK: `slot` places a child in a native container (`<GtkButton slot="end">` in a header bar, `prefix`, `top`, `sidebar`…), and Adwaita pages, groups, rows and list boxes accept several children, `@if` and `@for`.
+- GTK: `AdwNavigationPage`, `AdwNavigationSplitView`, `AdwOverlaySplitView`, `AdwStatusPage`, `AdwToastOverlay` and `AdwClamp` elements.
+- GNOME Shell: `ellipsize`, `lineWrap`, `lineWrapMode`, `lineAlignment`, `singleLineMode` and `textYAlign` on `StLabel` and `StEntry`.
+- `[draw]` on `GtkDrawingArea` and `StDrawingArea`: a Cairo function, called again when the binding changes.
+- `GtkListView` and `GtkGridView` around an `@for (...; virtual)`, with `[selected]` and `(activate)`; `GtkMenuButton` and `GtkPopover`, joined by `slot="popover"`.
+- GNOME Shell: `[state.selected]` sets a theme state (`:selected`) of an element.
+- A `StWidget` holds the rows of its `@for` directly and places them itself.
+- `ResourceScope.connect()` and `LifecycleScope.connect()`: listen to a signal for the life of the scope. Like `connectGObjectSignal`, they leave an actor destroyed meanwhile alone.
+- `afterNextRender(callback)`, as in Angular: runs once the widgets show the present signal values, even from a batched event handler.
+- `TaskScheduler`: `timeoutOnce`, `idleOnce`, `interval` and `has`.
+- `ComponentRef.refs()`: the elements a mounted component's template marks with `#name`, for the code that mounted it.
+- Components: `onViewInit` (or `ngAfterViewInit`) runs once the template is rendered, when `viewChild` queries are set.
+- Event names can be written in camelCase: `(stopSearch)` listens to `stop-search`.
 - UI: `toGioIcon`, and for GNOME Shell `gioIcon`, `GefProgressRing` and `GefScrollingLabel`. `configureShell` accepts `Gio`, `GLib` and `Pango`.
 
 Changed:
 
 - In the GTK renderer, a `@for` beside other children of a Flex follows its direction and gap, as a `@for` alone already did.
+- `GtkBox` lays out the widgets of its blocks itself, with its own orientation and spacing: a vertical box with several children was horizontal.
+- The events of an element stay quiet while a binding of the same element writes a property, so `(activeChange)` only reports the user.
 - An element that contains only formatting whitespace no longer gets an empty text child.
 - In the GNOME Shell renderer, branches, loops and fragments follow the direction of the Flex that contains them.
 - `gef ego-check` accepts bundled `export { X as default }` entries and limits its module-level check to top-level statements.

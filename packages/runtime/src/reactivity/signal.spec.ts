@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { batch, computed, effect, isSignal, linkedSignal, Signal, signal, untracked } from './signal.js';
+import { afterNextRender, batch, computed, effect, isSignal, linkedSignal, Signal, signal, untracked } from './signal.js';
 
 describe('signals', () => {
   it('notifies subscribers only when the value changes', () => {
@@ -279,6 +279,25 @@ describe('effect memory', () => {
     expect(cleanup).not.toHaveBeenCalled();
     stop();
     expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('afterNextRender', () => {
+  it('runs once the effects of the current batch are applied, or at once', () => {
+    const value = signal(0);
+    let shown = -1;
+    const seen: number[] = [];
+    const stop = effect(() => { shown = value(); });
+    batch(() => {
+      value.set(1);
+      afterNextRender(() => seen.push(shown));
+      expect(seen).toEqual([]);
+    });
+    expect(seen).toEqual([1]);
+    afterNextRender(() => seen.push(shown));
+    value.set(2);
+    expect(seen).toEqual([1, 1]);
+    stop();
   });
 });
 

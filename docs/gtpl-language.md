@@ -45,6 +45,8 @@ The names `StBox`, `StIcon`, `StLabel`, and `StButton` are proposed GEF renderer
 | `[style.width.px]="width"` | Dynamic style property with unit |
 | `#localName` | Local element reference |
 
+Signal names can be written in camelCase or in kebab-case: `(searchChanged)` is `(search-changed)`. The events of an element report the user and the widget: they stay quiet while a binding of the same element writes a property.
+
 ## Navigation interne
 
 Le routeur est indépendant des API natives et fonctionne avec les renderers GTK4 et GNOME Shell. Déclarez les routes dans la configuration de l'application, puis affichez la route active avec `renderRouterOutlet(router, runtime)` :
@@ -93,12 +95,64 @@ destroyed when they leave it, so a list of thousands of rows costs about as much
 Rows should not keep local state that must survive scrolling. The GNOME Shell renderer
 ignores `virtual` and renders every row.
 
+A `GtkListView` or a `GtkGridView` around such a block shows its rows itself, so that its
+own properties and events are available: `(activate)` gives the index of the chosen row, and
+`[selected]` highlights a row and scrolls to it. `@empty` has no place there.
+
+```html
+<GtkScrolledWindow>
+  <GtkGridView [minColumns]="4" [singleClickActivate]="true" [selected]="index()" (activate)="choose($event)">
+    @for (name of names(); track name; virtual) { <GtkImage [iconName]="name" /> }
+  </GtkGridView>
+</GtkScrolledWindow>
+```
+
+In the Shell, a `StWidget` whose only content is a `@for` places the rows by its own layout
+manager: by default, at the `[x]` and `[y]` of each row.
+
+`[draw]` on `GtkDrawingArea` and `StDrawingArea` takes the Cairo function
+`(context, width, height, area) => void`. The area is drawn again when the binding gives
+another function, for example a `computed` that reads the values to draw.
+
 Template reference variables (`#name`) are read in the component with `viewChild('name')`
 or `viewChildren('name')` (see [reactivity](reactivity.md)).
+
+## Places in native containers
+
+A GTK container places its children itself; `slot` names another place than the usual one:
+
+```html
+<AdwToolbarView>
+  <AdwHeaderBar slot="top">
+    <GtkButton label="Cancel" />
+    <GtkButton slot="end" class="suggested-action" label="Save" />
+  </AdwHeaderBar>
+  <AdwPreferencesPage>…</AdwPreferencesPage>
+</AdwToolbarView>
+```
+
+| Container | Without `slot` | Slots |
+| --- | --- | --- |
+| Adwaita rows (`AdwActionRow`, `AdwEntryRow`…) | `suffix` | `prefix`, `suffix` |
+| `AdwExpanderRow` | nested rows | `prefix`, `suffix` |
+| `AdwHeaderBar` | `start` | `start`, `end`, `title` |
+| `AdwToolbarView` | content | `top`, `bottom` |
+| `AdwNavigationSplitView`, `AdwOverlaySplitView` | content | `sidebar` |
+| `AdwPreferencesGroup` | rows | `header-suffix` |
+| `GtkMenuButton` | button content | `popover` |
+| `AdwPreferencesPage`, `GtkListBox` | groups, rows | none |
+
+These containers and `GtkBox` hold the widgets of `@if`, `@switch` and `@for` directly, without a box in between. `slot` also works on a component, and inside a block.
+
+## Text of Shell labels
+
+`StLabel` and `StEntry` accept `ellipsize` (`none`, `start`, `middle`, `end` or a `Pango.EllipsizeMode`), `[lineWrap]`, `[lineWrapMode]`, `[lineAlignment]`, `[singleLineMode]` and `[textYAlign]` (the place of the text in a taller label), which St keeps on the `Clutter.Text` inside.
 
 ## Classes and inline styles
 
 GTPL follows Angular's built-in class and style binding model. Static `class` values accept whitespace-separated names. `[class]` accepts a string, an array of names, or an object whose truthy entries enable their keys. Individual tokens can be controlled with `[class.active]="isActive"`; all sources are combined, so disabling one binding does not remove a class still enabled elsewhere.
+
+In the Shell, `[state.selected]="isSelected"` sets a state of the theme, the `:selected` of its stylesheet. St sets `:hover`, `:active` and `:focus` itself.
 
 The `style` attribute and `[style]` accept CSS declarations or an object map. Use `[style.color]="textColor"` for a single property and `[style.width.px]="width"` to append a unit. A null or undefined property value removes that declaration. Camel-case object keys are converted to CSS kebab-case. Selectors and complete CSS rules belong in component stylesheets, not element attributes.
 

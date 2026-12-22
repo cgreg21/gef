@@ -45,6 +45,7 @@ jobs:
       - name: Validate platform packager syntax
         run: |
           node --check scripts/package-app.mjs
+          node --check scripts/bundle-gjs.mjs
           node --check scripts/package-shell.mjs
           node --check scripts/package-gos-widget.mjs
           node --check scripts/package-appimage.mjs
@@ -80,6 +81,7 @@ jobs:
             'scripts/package-app.mjs',
             'scripts/package-windows.mjs',
             'scripts/package-macos.mjs',
+            'scripts/bundle-gjs.mjs',
             'README.md',
           ];
 
@@ -103,9 +105,10 @@ jobs:
           for (const path of required) {
             if (!files.has(path)) throw new Error(`Required npm package file is missing: ${path}`);
           }
-          const packagerTypes = ['scripts/package-shell.d.mts'];
+          // Published for the packagers, without an export of their own.
+          const packagerFiles = ['scripts/bundle-gjs.mjs', 'scripts/package-shell.d.mts', 'scripts/package-gos-widget.d.mts'];
           for (const path of files) {
-            if (/^(?:packages|scripts|tests|node_modules)\//.test(path) && !packagers.includes(path) && !packagerTypes.includes(path)) {
+            if (/^(?:packages|scripts|tests|node_modules)\//.test(path) && !packagers.includes(path) && !packagerFiles.includes(path)) {
               throw new Error(`Development-only file leaked into npm package: ${path}`);
             }
           }

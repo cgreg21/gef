@@ -377,3 +377,10 @@ describe('@for virtual', () => {
     expect(plain).not.toContain('virtual');
   });
 });
+
+describe('<ng-content />', () => {
+  it('emits runtime.content, and no children for formatting whitespace', () => {
+    expect(compact(emitGtplTemplate(parseGtpl('<GtkBox><ng-content /></GtkBox>').nodes))).toContain('runtime.element("GtkBox", {}, runtime.content())');
+    expect(compact(emitGtplTemplate(parseGtpl('<gef-card>\n</gef-card>').nodes))).toContain('runtime.element("gef-card", {}, undefined)');
+  });
+});

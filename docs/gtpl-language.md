@@ -230,6 +230,27 @@ A component may receive the same class and style attributes as a native element.
 
 The GTK4 and GNOME Shell renderers apply these bindings to the native root and dispose reactive effects and GTK CSS providers with that root. A component template must therefore render one managed native root when host class/style attributes are used; a fragment or text-only root cannot receive native styling.
 
+## Content projection
+
+A component shows the children written inside its element where its template has `<ng-content />`:
+
+```html
+<!-- gef-card.gtpl -->
+<GtkBox orientation="1">
+  <GtkLabel [label]="title()" />
+  <ng-content />
+</GtkBox>
+
+<!-- a template that uses it -->
+<gef-card title="Network">
+  <GtkLabel [label]="speed()" />
+</gef-card>
+```
+
+The children keep the scope of the template that wrote them (`speed()` above is a member of the parent) and are destroyed with the component. Without children, nothing is shown. A template has at most one `<ng-content />`, without attributes and outside `@if`, `@for`, `@switch` and `@defer` blocks (`GTPL4104`); `select` slots are not supported. Children given to a component whose template has no `<ng-content />` are an error when it is created.
+
+From TypeScript, pass the node as `content`: `mountDecoratedComponent(Card, injector, host, inputs, { content })`.
+
 ## Security and correctness
 
 - Do not use `eval`, `Function`, or dynamic code evaluation for expressions.

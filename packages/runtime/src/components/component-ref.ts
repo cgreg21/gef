@@ -60,23 +60,26 @@ export interface ComponentRef<Instance, Node> {
 /**
  * Creates a component instance in a child injector and owns its view, instance
  * cleanup and injector lifetime in one deterministic scope.
+ * `content` is what the template shows at `<ng-content />`; it is destroyed with the view.
  */
 export function mountComponent<Instance, Node>(
   definition: ComponentDefinition<Instance, Node>,
   parentInjector: Injector,
   host: GtplRenderHost<Node>,
   inputs: Readonly<Record<string, unknown>> = {},
+  content?: Node,
 ): ComponentRef<Instance, Node> {
   // Creating a component or directive must not subscribe the enclosing template block
   // (an @if or @for effect) to signals read by its constructor, inputs or onInit.
-  return untracked(() => mountComponentUntracked(definition, parentInjector, host, inputs));
+  return untracked(() => mountComponentUntracked(definition, parentInjector, host, inputs, content));
 }
 
 function mountComponentUntracked<Instance, Node>(
   definition: ComponentDefinition<Instance, Node>,
   parentInjector: Injector,
   host: GtplRenderHost<Node>,
-  inputs: Readonly<Record<string, unknown>> = {},
+  inputs: Readonly<Record<string, unknown>>,
+  content: Node | undefined,
 ): ComponentRef<Instance, Node> {
   const injector = parentInjector.createChild(definition.providers ?? []);
   const resources = new ResourceScope();
@@ -92,7 +95,7 @@ function mountComponentUntracked<Instance, Node>(
       if (typeof instance.onInit === 'function') instance.onInit();
       if (typeof instance.ngOnInit === 'function') instance.ngOnInit();
     }
-    const view = mountGtplTemplate(instance, definition.render, host, definition.pipes, definition.directives, injector, definition.components);
+    const view = mountGtplTemplate(instance, definition.render, host, definition.pipes, definition.directives, injector, definition.components, content);
     resources.add(() => view.dispose());
     connectViewQueries(instance as object, view.refs);
     if ((definition.hostBindings?.length ?? 0) > 0) {
@@ -135,7 +138,10 @@ function mountComponentUntracked<Instance, Node>(
   }
 }
 
-type DecoratedComponentOptions<Instance, Node> = Omit<ComponentDefinition<Instance, Node>, 'create' | 'render' | 'inputs' | 'outputs' | 'hostBindings'>;
+type DecoratedComponentOptions<Instance, Node> = Omit<ComponentDefinition<Instance, Node>, 'create' | 'render' | 'inputs' | 'outputs' | 'hostBindings'> & {
+  /** The node shown at the `<ng-content />` of the template, as Angular's `projectableNodes`. */
+  readonly content?: Node;
+};
 
 /**
  * Mounts a decorated component without repeating its @Component metadata.
@@ -165,7 +171,7 @@ export function mountDecoratedComponent<Instance, Node>(
   ...args: unknown[]
 ): ComponentRef<Instance, Node> {
   const explicitRender = typeof args[0] === 'function' ? args.shift() as GtplRenderFunction<Instance, Node> : undefined;
-  const [parentInjector, host, inputs = {}, options = {}] = args as [
+  const [parentInjector, host, inputs = {}, { content, ...options } = {}] = args as [
     Injector, GtplRenderHost<Node>, Readonly<Record<string, unknown>> | undefined, DecoratedComponentOptions<Instance, Node> | undefined,
   ];
   const metadata = getComponentMetadata(type);
@@ -187,7 +193,7 @@ export function mountDecoratedComponent<Instance, Node>(
     providers: [...(metadata.providers as readonly Provider[]), ...(options.providers ?? [])],
     create: (injector) => createInjectable(type, injector, metadata.deps as readonly Token[]),
     render,
-  }, parentInjector, host, inputs);
+  }, parentInjector, host, inputs, content);
 }
 function isBinding(value: unknown): value is { get(): unknown } {
   return typeof value === 'object' && value !== null && 'kind' in value

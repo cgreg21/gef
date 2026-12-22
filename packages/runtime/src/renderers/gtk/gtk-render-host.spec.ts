@@ -1413,4 +1413,25 @@ describe('createGtkRenderHost', () => {
     expect(vertical.children).toHaveLength(1);
     expect((vertical.children[0] as FakeWidget).children).toHaveLength(2);
   });
+
+  it('shows the children of a component at its <ng-content />, bound to the template that wrote them', () => {
+    const host = createGtkRenderHost(createGtk());
+    const registry = new ComponentRegistry<GtkActor>().register('GefCard', {
+      create: () => ({}),
+      render: (_card, runtime) => runtime.element('GtkBox', { orientation: 1 }, runtime.fragment([
+        runtime.element('GtkLabel', { label: 'title' }, undefined), runtime.content(),
+      ])),
+    });
+    const text = signal('first');
+    const runtime = createGtplRenderRuntime(host, undefined, undefined, new Injector(), registry);
+    const label = runtime.element('GtkLabel', { label: runtime.bind(() => text.get()) }, undefined) as FakeWidget;
+    const card = runtime.element('GefCard', {}, label) as FakeWidget;
+    const contains = (actor: FakeWidget): boolean => actor === label || actor.children.some((child) => contains(child as FakeWidget));
+    expect(contains(card)).toBe(true);
+    text.set('second');
+    expect(label.properties.label).toBe('second');
+    host.destroy(card);
+    text.set('ignored');
+    expect(label.properties.label).toBe('second');
+  });
 });

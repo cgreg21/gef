@@ -5,7 +5,7 @@ import { ComponentRegistry } from './component-registry.js';
 import { Component, Input } from '../../../shared/src/components/metadata.js';
 import { EventEmitter } from '../../../shared/src/events/event-emitter.js';
 import { signal } from '../reactivity/signal.js';
-import type { GtplRenderHost } from '../rendering/gtpl-runtime.js';
+import type { GtplRenderHost, GtplRenderRuntime } from '../rendering/gtpl-runtime.js';
 
 type Node = { readonly kind: string; readonly value?: unknown; readonly children?: readonly Node[] };
 
@@ -290,5 +290,23 @@ describe('dependency injection in decorated components', () => {
 
   it('reports an undefined dependency token at declaration time', () => {
     expect(() => Component({ selector: 'broken', template: '<StLabel />', deps: [undefined] })(class {})).toThrow('undefined dependency token');
+  });
+
+  it('places the given content, or nothing, at <ng-content />', () => {
+    @Component({ selector: 'gef-card', template: '<Card><ng-content /></Card>' })
+    class Card {}
+    const render = (_card: Card, runtime: GtplRenderRuntime<Node>) => runtime.element('Card', {}, runtime.content());
+    const content: Node = { kind: 'content' };
+    const given = mountDecoratedComponent(Card, render, new Injector(), createHost(), {}, { content });
+    expect(given.view.node.children).toEqual([content]);
+    const empty = mountDecoratedComponent(Card, render, new Injector(), createHost());
+    expect(empty.view.node.children).toEqual([{ kind: 'fragment', children: [] }]);
+  });
+
+  it('reports content given to a template without <ng-content />', () => {
+    const order: string[] = [];
+    const definition = { create: () => new (class Plain {})(), render: () => ({ kind: 'plain' }) };
+    expect(() => mountComponent(definition, new Injector(), createHost(order), {}, { kind: 'content' }))
+      .toThrow('Plain was given children, but its template has no <ng-content />.');
   });
 });

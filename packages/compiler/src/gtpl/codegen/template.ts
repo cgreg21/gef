@@ -11,6 +11,7 @@ import type { ExpressionNode } from '../ast/expression.js';
 
 const WRITABLE_SIGNAL_TEST = "typeof $gefTarget === 'function' && typeof $gefTarget.set === 'function'";
 import { emitGtplExpressionWithMarkers } from './expression.js';
+import { CONTENT_ELEMENT } from '../validation/components.js';
 
 export interface GtplTemplateOptions {
   /** Component fields referenced by expressions; emitted as ctx.field. */
@@ -186,7 +187,7 @@ function expression(
 
 /**
  * Emits a render function using the small GtplRenderRuntime contract:
- * element(name, attributes, children), text(value), fragment(children),
+ * element(name, attributes, children), text(value), fragment(children), content(),
  * if(condition, render), for(collection, renderItem, trackBy, renderEmpty),
  * and switch(value, cases, renderDefault).
  *
@@ -261,6 +262,7 @@ function emitGtplTemplateInternal(
   };
 
   const renderElement = (node: ElementNode, locals: ReadonlySet<string>, letBindings: ReadonlyMap<string, string>): string => {
+    if (node.name === CONTENT_ELEMENT) return 'runtime.content()';
     const attributes: string[] = [];
     for (const attribute of node.attributes) {
       if (attribute.kind === 'structural' || attribute.kind === 'two-way') {
@@ -304,7 +306,7 @@ function emitGtplTemplateInternal(
           : attribute.name;
       attributes.push(`${JSON.stringify(name)}: ${value}`);
     }
-    const children = node.children.length > 0 ? renderNodes(node.children, locals, letBindings) : 'undefined';
+    const children = !node.children.every(isWhitespaceOnlyText) ? renderNodes(node.children, locals, letBindings) : 'undefined';
     const attributeObject = attributes.length === 0
       ? '{}'
       : `{\n  ${attributes.join(',\n  ')}\n}`;

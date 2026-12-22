@@ -30,4 +30,13 @@ describe('GTPL component metadata validation', () => {
     const parsed = parseGtpl('@if (ready) { <GefButton [disabled]="busy" /> }');
     expect(validateGtplComponents(parsed.nodes, { components })).toHaveLength(0);
   });
+  it('accepts one <ng-content /> and rejects it in blocks, twice or with attributes', () => {
+    const codes = (source: string) => validateGtplComponents(parseGtpl(source).nodes, { components, strict: true, nativeElements: ['StBox'] })
+      .map((item) => item.code);
+    expect(codes('<StBox><ng-content /></StBox>')).toEqual([]);
+    expect(codes('@if (ready) { <ng-content /> }')).toEqual(['GTPL4104']);
+    expect(codes('@for (item of items; track item) { <StBox><ng-content /></StBox> }')).toEqual(['GTPL4104']);
+    expect(codes('<StBox><ng-content /><ng-content /></StBox>')).toEqual(['GTPL4104']);
+    expect(codes('<ng-content select="a" />')).toEqual(['GTPL4104']);
+  });
 });

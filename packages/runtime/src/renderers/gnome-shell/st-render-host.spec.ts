@@ -990,6 +990,27 @@ describe('createStRenderHost', () => {
     expect(actor.destroyed).toBe(true);
   });
 
+  it('shows the children of a component at its <ng-content />, bound to the template that wrote them', () => {
+    const host = createStRenderHost(createSt());
+    const registry = new ComponentRegistry<StActor>().register('GefCard', {
+      create: () => ({}),
+      render: (_card, runtime) => runtime.element('StBoxLayout', {}, runtime.fragment([
+        runtime.element('StLabel', { text: 'title' }, undefined), runtime.content(),
+      ])),
+    });
+    const text = signal('first');
+    const runtime = createGtplRenderRuntime(host, undefined, undefined, new Injector(), registry);
+    const label = runtime.element('StLabel', { text: runtime.bind(() => text.get()) }, undefined) as FakeActor;
+    const card = runtime.element('GefCard', {}, label) as FakeActor;
+    const contains = (actor: FakeActor): boolean => actor === label || actor.children.some((child) => contains(child as FakeActor));
+    expect(contains(card)).toBe(true);
+    text.set('second');
+    expect(label.properties.text).toBe('second');
+    host.destroy(card);
+    text.set('ignored');
+    expect(label.properties.text).toBe('second');
+  });
+
   it('rejects unknown selectors', () => {
     const host = createStRenderHost(createSt());
     expect(() => host.element('Unknown', {}, host.fragment([]))).toThrow(/Unknown GNOME Shell component/);

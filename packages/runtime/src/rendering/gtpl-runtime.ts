@@ -77,6 +77,8 @@ export interface GtplRenderRuntime<Node> {
   setRouter(router: Router<Node>): void;
   text(value: string | GtplBinding<string>): Node;
   fragment(children: readonly Node[]): Node;
+  /** `<ng-content />`: the children written inside the component's element, or nothing. */
+  content(): Node;
   if<T>(condition: T | GtplBinding<T>, render: (value: T) => Node, fallback?: () => Node): Node;
   for<T>(
     collection: Iterable<T> | GtplBinding<Iterable<T> | null | undefined> | null | undefined,
@@ -122,6 +124,7 @@ export function createGtplRenderRuntime<Node>(
   createdNodes?: Node[],
   onNodeCreated?: (node: Node) => void,
   refs: TemplateRefs = new TemplateRefs(),
+  content?: () => Node,
 ): GtplRenderRuntime<Node> {
   const track = (node: Node): Node => {
     createdNodes?.push(node);
@@ -187,7 +190,7 @@ export function createGtplRenderRuntime<Node>(
         : attributes;
       const component = components.match(name, elementAttributes);
       if (component) {
-        const ref = mountComponent(component, injector, host, elementAttributes);
+        const ref = mountComponent(component, injector, host, elementAttributes, children);
         const hostAttributes = Object.fromEntries(Object.entries(elementAttributes).filter(([name]) =>
           (name === 'grow' && !component.inputs?.some(input => input.publicName === 'grow'))
           || name === 'class' || name === 'className' || name === 'classBinding' || name.startsWith('class.')
@@ -277,6 +280,8 @@ export function createGtplRenderRuntime<Node>(
     },
     text: (value) => track(host.text(value)),
     fragment: (children) => track(host.fragment(children)),
+    // Projected content belongs to the template that wrote it, which already tracks it.
+    content: () => content?.() ?? track(host.fragment([])),
     if: (condition, render, fallback) => {
       const contexts = captureContexts();
       const renderBranch = (value: unknown): Node => build(contexts, () => render(value as never));
@@ -439,17 +444,23 @@ export function mountGtplTemplate<Context, Node>(
   directives?: DirectiveRegistry<Node>,
   injector?: Injector,
   components?: ComponentRegistry<Node>,
+  content?: Node,
 ): GtplRenderView<Node> {
   const ownedInjector = injector ?? new Injector();
   const refs = new TemplateRefs();
   let createdNodes: Node[] | undefined = [];
   let node: Node;
+  let contentPlaced = false;
   try {
     node = render(context, createGtplRenderRuntime(
       host, pipes, directives, ownedInjector, components, undefined,
       (created) => createdNodes?.push(created),
       refs,
+      content === undefined ? undefined : () => { contentPlaced = true; return content; },
     ));
+    if (content !== undefined && !contentPlaced) {
+      throw new Error(`${(context as object).constructor.name} was given children, but its template has no <ng-content />.`);
+    }
   } catch (error) {
     const failedNodes = createdNodes ?? [];
     createdNodes = undefined;

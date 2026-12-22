@@ -17,11 +17,13 @@ Added:
 - g-os widgets can declare configuration fields of type `font`: a font family, empty for the theme font.
 - `gef package` packages a g-os widget project itself after `npm run build`, as it does for extensions.
 - Runtime: `GosUtilityWidget`, `fitOnResize`, `refitOnResize`, `copyFileTree`, calendar month arithmetic, clamping, rectangle containment and a minutes:seconds format.
+- Content projection: a component template shows the children of its element at `<ng-content />`, and `mountDecoratedComponent` accepts a `content` node. Children given to a component without `<ng-content />` are now an error; they were silently dropped.
 - UI: `toGioIcon`, and for GNOME Shell `gioIcon`, `GefProgressRing` and `GefScrollingLabel`. `configureShell` accepts `Gio`, `GLib` and `Pango`.
 
 Changed:
 
 - In the GTK renderer, a `@for` beside other children of a Flex follows its direction and gap, as a `@for` alone already did.
+- An element that contains only formatting whitespace no longer gets an empty text child.
 - In the GNOME Shell renderer, branches, loops and fragments follow the direction of the Flex that contains them.
 - `gef ego-check` accepts bundled `export { X as default }` entries and limits its module-level check to top-level statements.
 - Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.12`.

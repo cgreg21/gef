@@ -1,6 +1,9 @@
 import type { ElementNode, GtplNode } from '../ast/types.js';
 import type { Diagnostic } from '../diagnostics/diagnostic.js';
 
+/** Marks where a component template shows the children written inside the component's element. */
+export const CONTENT_ELEMENT = 'ng-content';
+
 export interface GtplComponentDefinition {
   readonly selector: string;
   readonly inputs?: readonly string[];
@@ -19,24 +22,33 @@ export function validateGtplComponents(nodes: readonly GtplNode[], options: Gtpl
   const registry = new Map(options.components.map((component) => [component.selector, component]));
   const nativeElements = new Set(options.nativeElements ?? []);
   const diagnostics: Diagnostic[] = [];
-  const visit = (node: GtplNode): void => {
-    if (node.kind === 'element') {
+  let contentElements = 0;
+  // The content is created once, by the parent template: a block could neither repeat it nor create it again.
+  const visitBlock = (children: readonly GtplNode[]): void => children.forEach((child) => visit(child, true));
+  const visit = (node: GtplNode, inBlock: boolean): void => {
+    if (node.kind === 'element' && node.name === CONTENT_ELEMENT) {
+      contentElements += 1;
+      const problem = inBlock ? 'cannot be inside a control-flow block'
+        : contentElements > 1 ? 'can be used only once in a template'
+          : node.attributes.length > 0 || node.children.length > 0 ? 'accepts neither attributes nor children' : undefined;
+      if (problem) diagnostics.push({ code: 'GTPL4104', message: `<ng-content /> ${problem}.`, span: node.span });
+    } else if (node.kind === 'element') {
       validateElement(node, registry, nativeElements, options.strict ?? false, diagnostics);
-      node.children.forEach(visit);
+      node.children.forEach((child) => visit(child, inBlock));
     } else if (node.kind === 'if-block') {
-      node.branches.forEach((branch) => branch.children.forEach(visit));
+      node.branches.forEach((branch) => visitBlock(branch.children));
     } else if (node.kind === 'for-block') {
-      node.children.forEach(visit);
-      node.empty.forEach(visit);
+      visitBlock(node.children);
+      visitBlock(node.empty);
     } else if (node.kind === 'switch-block') {
-      node.cases.forEach((branch) => branch.children.forEach(visit));
-      node.defaultCase?.children.forEach(visit);
+      node.cases.forEach((branch) => visitBlock(branch.children));
+      visitBlock(node.defaultCase?.children ?? []);
     } else if (node.kind === 'defer-block') {
-      node.children.forEach(visit);
-      node.placeholder.forEach(visit);
+      visitBlock(node.children);
+      visitBlock(node.placeholder);
     }
   };
-  nodes.forEach(visit);
+  nodes.forEach((node) => visit(node, false));
   return diagnostics;
 }
 

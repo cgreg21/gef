@@ -495,6 +495,20 @@ describe('createGtkRenderHost', () => {
     expect(() => host.element('Flex', { homogeneous: 'yes' }, undefined)).toThrow(/Flex homogeneous/);
   });
 
+  it('gives the Flex axis and gap to every @for box, alone or beside other children', () => {
+    const host = createGtkRenderHost(createGtk());
+    const rows = () => host.repeat({ kind: 'binding', get: () => ({ items: [{ key: 'a', index: 0, node: host.text('a') }] }) }) as FakeWidget;
+    const [alone, first, second] = [rows(), rows(), rows()];
+    const single = host.element('Flex', { direction: 'column', gap: '12' }, alone);
+    const mixed = host.element('Flex', { direction: 'column', gap: '6' }, host.fragment([host.text('Title'), first, second]));
+
+    expect(alone.properties).toMatchObject({ orientation: 1, spacing: 12 });
+    expect(first.properties).toMatchObject({ orientation: 1, spacing: 6 });
+    expect(second.properties).toMatchObject({ orientation: 1, spacing: 6 });
+    host.destroy(single);
+    host.destroy(mixed);
+  });
+
   it('keeps lifecycle-owning fragments mounted as a single Flex item', () => {
     const host = createGtkRenderHost(createGtk());
     const state = signal('mounted');

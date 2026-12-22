@@ -104,7 +104,7 @@ export default class WidgetComponent {
 
 ## Validation et empaquetage
 
-`validateGosWidgetManifest(json)`, exporté par le runtime et utilisé par `gef widget-check`, applique les règles du gestionnaire g-os : `apiVersion: 1`, identifiant de 64 caractères au plus, `entry: "widget.js"`, chemins relatifs sans `..`, surfaces `desktop`/`dock`, tailles, et champs `switch`, `number`, `text`, `select`, `color` (128 au plus). Les clés `background-style`, `background-color`, `shadow`, `text-shadow` et `icon-shadow` sont réservées par g-os pour l'apparence des cartes. GEF vérifie en plus que les valeurs par défaut respectent leur champ.
+`validateGosWidgetManifest(json)`, exporté par le runtime et utilisé par `gef widget-check`, applique les règles du gestionnaire g-os : `apiVersion: 1`, identifiant de 64 caractères au plus, `entry: "widget.js"`, chemins relatifs sans `..`, surfaces `desktop`/`dock`, tailles, et champs `switch`, `number`, `text`, `font` (nom d'une famille de polices, vide pour celle du thème), `select`, `color` (128 au plus). Les clés `background-style`, `background-color`, `shadow`, `text-shadow` et `icon-shadow` sont réservées par g-os pour l'apparence des cartes. GEF vérifie en plus que les valeurs par défaut respectent leur champ.
 
 `gef package` exécute `scripts/package.mjs`, qui appelle `packageGosWidget()` de `gnome-extension-framework/scripts/package-gos-widget.mjs`. Le dossier produit contient le manifeste, `widget.js` et ses modules, la CSS, l'aperçu, `assets/` et le runtime GEF embarqué (environ 60 fichiers). Les imports `gnome-extension-framework/*` y sont réécrits en chemins relatifs. Le dossier est ensuite vérifié selon les limites de l'import g-os : 512 entrées, 32 Mio, pas de lien symbolique.
 

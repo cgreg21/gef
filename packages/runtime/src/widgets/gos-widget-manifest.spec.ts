@@ -18,6 +18,7 @@ const valid = {
     { key: 'font-size', title: 'Size', type: 'number', min: 8, max: 24, step: 1, default: 12 },
     { key: 'title', title: 'Title', type: 'text', default: 'Hi' },
     { key: 'color', title: 'Color', type: 'color', default: '#f5f6f8' },
+    { key: 'family', title: 'Font', type: 'font', default: '' },
   ],
 };
 
@@ -73,7 +74,7 @@ describe('validateGosWidgetManifest', () => {
       'configuration[5].default must be a #rrggbb or #rrggbbaa color.',
       'configuration[6].key must start with a lowercase letter and use lowercase letters, digits or dashes.',
       'configuration[6].title must be a string.',
-      'configuration[6].type must be switch, number, text, select or color.',
+      'configuration[6].type must be switch, number, text, font, select or color.',
       'configuration[7] must be an object.',
     ]);
     const many = Array.from({ length: 129 }, (_, index) => ({ key: `k${index}`, title: 'x', type: 'text' }));

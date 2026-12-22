@@ -35,6 +35,8 @@ interface GosWidgetFieldBase<Type extends string, Value> {
 export type GosWidgetConfigurationField =
   | GosWidgetFieldBase<'switch', boolean>
   | GosWidgetFieldBase<'text', string>
+  /** A font family name; empty means the theme font. */
+  | GosWidgetFieldBase<'font', string>
   | GosWidgetFieldBase<'color', string>
   | (GosWidgetFieldBase<'number', number> & { readonly min: number; readonly max: number; readonly step?: number })
   | (GosWidgetFieldBase<'select', string> & { readonly choices: readonly string[] });
@@ -137,6 +139,7 @@ export function validateGosWidgetManifest(value: unknown): string[] {
         if (field.default !== undefined && typeof field.default !== 'boolean') errors.push(`${where}.default must be a boolean.`);
         break;
       case 'text':
+      case 'font':
         if (field.default !== undefined && typeof field.default !== 'string') errors.push(`${where}.default must be a string.`);
         break;
       case 'color':
@@ -159,7 +162,7 @@ export function validateGosWidgetManifest(value: unknown): string[] {
         }
         break;
       default:
-        errors.push(`${where}.type must be switch, number, text, select or color.`);
+        errors.push(`${where}.type must be switch, number, text, font, select or color.`);
     }
   });
   return errors;

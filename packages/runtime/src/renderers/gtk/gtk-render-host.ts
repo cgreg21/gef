@@ -834,14 +834,14 @@ export function createGtkRenderHost(
                 },
               });
             } else {
-              // The `@for` box of a Flex is a single child: it takes the Flex's axis and gap, so its rows follow
+              // The `@for` boxes of a Flex take its axis and gap, alone or beside other children, so their rows follow
               // the Flex (a column of rows is not a row of rows, which would be as wide as all the rows together).
-              const repeated = child && repeats.has(child) ? child : undefined;
+              const repeated = nodes.filter(node => repeats.has(node));
               mountFlex(attributes, nodes, scope, {
                 ...state,
                 orientation: axis => {
                   state.orientation(axis);
-                  if (repeated) set(repeated, 'orientation', axis);
+                  for (const box of repeated) set(box, 'orientation', axis);
                 },
                 append: node => addChild(actor, node),
                 separator: () => new Gtk.Box({ visible: false, [propertyName('can-target', api)]: false,
@@ -855,7 +855,7 @@ export function createGtkRenderHost(
                 },
                 spacing: size => {
                   set(actor, 'spacing', size);
-                  if (repeated) set(repeated, 'spacing', size);
+                  for (const box of repeated) set(box, 'spacing', size);
                 },
                 homogeneous: enabled => set(actor, 'homogeneous', enabled),
               });

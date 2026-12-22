@@ -14,12 +14,14 @@ Breaking changes:
 Added:
 
 - Build settings per project in `gef.json`: `treeShaking` (on unless `false`), `minify` and `sourcemap` (off unless `true`; extensions.gnome.org does not accept minified code), and `framework`: `bundle` (default), `shared` (one copy of the framework in `gef/`) or `marker` (the host resolves the framework, for widgets).
+- g-os widgets can declare configuration fields of type `font`: a font family, empty for the theme font.
 - `gef package` packages a g-os widget project itself after `npm run build`, as it does for extensions.
 - Runtime: `GosUtilityWidget`, `fitOnResize`, `refitOnResize`, `copyFileTree`, calendar month arithmetic, clamping, rectangle containment and a minutes:seconds format.
 - UI: `toGioIcon`, and for GNOME Shell `gioIcon`, `GefProgressRing` and `GefScrollingLabel`. `configureShell` accepts `Gio`, `GLib` and `Pango`.
 
 Changed:
 
+- In the GTK renderer, a `@for` beside other children of a Flex follows its direction and gap, as a `@for` alone already did.
 - In the GNOME Shell renderer, branches, loops and fragments follow the direction of the Flex that contains them.
 - `gef ego-check` accepts bundled `export { X as default }` entries and limits its module-level check to top-level statements.
 - Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.12`.

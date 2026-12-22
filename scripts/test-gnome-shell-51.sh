@@ -35,6 +35,8 @@ export XDG_CACHE_HOME="$data_home/cache"
 mkdir -p "$XDG_CACHE_HOME"
 export XDG_RUNTIME_DIR="$runtime_dir"
 export LIBGL_ALWAYS_SOFTWARE=1
+# The state of the extensions is read from the output of gnome-extensions, which is translated.
+export LC_ALL=C.UTF-8
 for typelib in /usr/lib64/gnome-shell/St-51.typelib /usr/lib64/mutter-51/Meta-51.typelib; do
   if [[ ! -f "$typelib" ]]; then
     echo "Missing GNOME Shell 51 runtime typelib: $typelib" >&2
@@ -48,6 +50,7 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
   archive="$1"
   uuid="$2"
   probe="$3"
+  framework="$4"
   installed_uuid="$(gnome-extensions install --force --print-uuid "$archive")"
   if [[ "$installed_uuid" != "$uuid" ]]; then
     echo "Installed extension UUID does not match archive metadata: $installed_uuid" >&2
@@ -59,12 +62,12 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
     exit 1
   fi
 
-  # Stage the test extension separately; its imports point into the installed candidate.
+  # Stage the test extension separately; its imports point into the framework of the installed candidate.
   if [[ -n "$probe" ]]; then
     probe_dir="${XDG_DATA_HOME}/gnome-shell/extensions/$probe"
     mkdir "$probe_dir"
     cp tests/gnome-shell-51/repeat-probe/{metadata.json,extension.js} tests/gnome-shell-51/shell-integration.js tests/native-{repeat,flex}.js "$probe_dir/"
-    ln -s "../$uuid" "$probe_dir/candidate"
+    ln -s "$framework" "$probe_dir/candidate"
   fi
 
   pipewire >/tmp/gef-pipewire.log 2>&1 &
@@ -132,4 +135,4 @@ dbus-run-session -- xvfb-run -a bash -euo pipefail -c '
   }
   check_cycles "$uuid"
   if [[ -n "$probe" ]]; then check_cycles "$probe"; fi
-' _ "$archive" "$uuid" "${2:-}"
+' _ "$archive" "$uuid" "${2:-}" "${3:+$(realpath "$3")}"

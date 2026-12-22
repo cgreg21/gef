@@ -69,7 +69,7 @@ try {
       const extracted = join(temporary, 'extracted extension');
       run('unzip', ['-q', archive, '-d', extracted], project);
       gef(['ego-check', extracted], project);
-      run('bash', ['scripts/test-generated-gnome-extension-51.sh', archive], repo);
+      run('bash', ['scripts/test-generated-gnome-extension-51.sh', archive, join(project, 'node_modules', name, 'dist')], repo);
     } else if (mode === 'desktop') {
       const { checkDesktopPackage } = await import('./packed-desktop.mjs');
       await checkDesktopPackage({ dist, temporary, run });

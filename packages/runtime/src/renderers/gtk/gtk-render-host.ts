@@ -376,6 +376,8 @@ export function createGtkRenderHost(
   const children = new WeakMap<GtkActor, GtkActor[]>();
   const disposed = new WeakSet<GtkActor>();
   const fragments = new WeakSet<GtkActor>();
+  /** Boxes made by `@for`: a Flex that holds one forwards its axis and gap to it (see `repeat`). */
+  const repeats = new WeakSet<GtkActor>();
   const growth = new FlexWeights<GtkActor>();
 
   const own = (actor: GtkActor, scope: ResourceScope): void => {
@@ -832,8 +834,15 @@ export function createGtkRenderHost(
                 },
               });
             } else {
+              // The `@for` box of a Flex is a single child: it takes the Flex's axis and gap, so its rows follow
+              // the Flex (a column of rows is not a row of rows, which would be as wide as all the rows together).
+              const repeated = child && repeats.has(child) ? child : undefined;
               mountFlex(attributes, nodes, scope, {
                 ...state,
+                orientation: axis => {
+                  state.orientation(axis);
+                  if (repeated) set(repeated, 'orientation', axis);
+                },
                 append: node => addChild(actor, node),
                 separator: () => new Gtk.Box({ visible: false, [propertyName('can-target', api)]: false,
                   ...(Gtk.AccessibleRole ? { [propertyName('accessible-role', api)]: Gtk.AccessibleRole.PRESENTATION } : {}) }),
@@ -844,7 +853,10 @@ export function createGtkRenderHost(
                   set(node, 'vexpand', axis === 1 && expand);
                   set(node, 'visible', visible);
                 },
-                spacing: size => set(actor, 'spacing', size),
+                spacing: size => {
+                  set(actor, 'spacing', size);
+                  if (repeated) set(repeated, 'spacing', size);
+                },
                 homogeneous: enabled => set(actor, 'homogeneous', enabled),
               });
             }
@@ -914,6 +926,7 @@ export function createGtkRenderHost(
     },
     repeat(state: GtplBinding<GtplRepeatState<GtkActor>>) {
       const box = makeBox(Gtk, options);
+      repeats.add(box);
       const scope = new ResourceScope();
       own(box, scope);
       let previousItems: GtplRepeatItem<GtkActor>[] = [];

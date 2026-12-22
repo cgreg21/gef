@@ -19,8 +19,8 @@ describe('GefInput', () => {
   it('declares value, placeholder and disabled inputs with a valueChange output', () => {
     expect(getComponentMetadata(GefInput)).toMatchObject({
       selector: 'GefInput',
-      inputs: ['value', 'placeholder', 'disabled'],
-      outputs: ['valueChange'],
+      inputs: ['value', 'placeholder', 'disabled', 'styleClass', 'cssStyle'],
+      outputs: ['valueChange', 'activated'],
     });
   });
 

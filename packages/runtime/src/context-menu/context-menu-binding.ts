@@ -1,4 +1,5 @@
 import { ResourceScope } from '../resources/resource-scope.js';
+import { disconnect, removeAction } from '../resources/signal-disconnect.js';
 
 /** Bind secondary click and, optionally, the native keyboard popup action. */
 export function bindContextMenu({actor, menu, Clutter, keyboard = true}: {
@@ -31,14 +32,14 @@ export function bindContextMenu({actor, menu, Clutter, keyboard = true}: {
                 menu.toggle();
         });
         actor.add_action(click);
-        cleanup.add(() => actor.remove_action(click));
+        cleanup.add(() => removeAction(actor, click));
         if (keyboard) {
             const popupSignal = actor.connect('popup-menu', () => {
                 if (!disposed)
                     menu.open();
                 return Clutter.EVENT_STOP;
             });
-            cleanup.add(() => actor.disconnect(popupSignal));
+            cleanup.add(disconnect(actor, popupSignal));
         }
     } catch (error) {
         disposed = true;

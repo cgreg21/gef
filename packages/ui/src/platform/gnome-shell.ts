@@ -2,6 +2,7 @@ import { ComponentRegistry } from '../../../runtime/src/components/component-reg
 import type { GtplRenderRuntime } from '../../../runtime/src/rendering/gtpl-runtime.js';
 import type { StActor } from '../../../runtime/src/renderers/gnome-shell/st-render-host.js';
 import { GefCheckbox } from '../components/checkbox/checkbox.component.js';
+import { GefProgressRing, renderProgressRing } from '../shell/progress-ring.js';
 import { GefScrollingLabel, renderScrollingLabel } from '../shell/scrolling-label.js';
 import { GefSwitch } from '../components/switch/switch.component.js';
 import { GefAvatar } from '../components/avatar/avatar.component.js';
@@ -44,6 +45,7 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
       undefined,
     ),
   );
+  registry.registerType(GefProgressRing, renderProgressRing);
   registry.registerType(GefScrollingLabel, renderScrollingLabel);
   registry.registerType(GefBadge,
     (badge: GefBadge, runtime: GtplRenderRuntime<StActor>) => runtime.element(
@@ -158,16 +160,43 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
     (button: GefButton, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StButton',
       {
-        disabled: runtime.bind(() => button.disabled),
+        class: runtime.bind(() => button.styleClass),
+        accessibleName: runtime.bind(() => button.accessibleName || button.label),
+        // St.Button has no `disabled` property: a disabled button is not reactive and takes no focus.
+        reactive: runtime.bind(() => !button.disabled),
+        canFocus: runtime.bind(() => !button.disabled),
+        trackHover: true,
+        visible: runtime.bind(() => button.visible),
+        opacity: runtime.bind(() => button.opacity),
+        width: runtime.bind(() => button.width),
+        height: runtime.bind(() => button.height),
+        yAlign: runtime.bind(() => button.yAlign),
         clicked: () => button.clicked.emit(undefined),
       },
-      runtime.text(runtime.bind(() => button.label)),
+      // A button with a label shows the text; otherwise its icon.
+      button.label
+        ? runtime.text(runtime.bind(() => button.label))
+        : runtime.element('StIcon', {
+          'icon-name': runtime.bind(() => button.iconName),
+          gicon: runtime.bind(() => button.gicon ?? null),
+          'fallback-icon-name': runtime.bind(() => button.fallbackIconName),
+          'icon-size': runtime.bind(() => button.iconSize),
+          class: runtime.bind(() => button.iconStyleClass),
+          style: '-st-icon-style: regular;',
+        }, undefined),
     ),
   );
   registry.registerType(GefLabel,
     (label: GefLabel, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StLabel',
-      { text: runtime.bind(() => label.text) },
+      {
+        text: runtime.bind(() => label.text),
+        class: runtime.bind(() => label.styleClass),
+        style: runtime.bind(() => label.cssStyle),
+        xExpand: runtime.bind(() => label.expand),
+        xAlign: runtime.bind(() => label.xAlign),
+        yAlign: runtime.bind(() => label.yAlign),
+      },
       undefined,
     ),
   );
@@ -184,7 +213,14 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
   registry.registerType(GefIcon,
     (icon: GefIcon, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StIcon',
-      { 'icon-name': runtime.bind(() => icon.iconName) },
+      {
+        'icon-name': runtime.bind(() => icon.iconName),
+        'icon-size': runtime.bind(() => icon.size),
+        class: runtime.bind(() => icon.styleClass),
+        style: runtime.bind(() => icon.cssStyle),
+        gicon: runtime.bind(() => icon.gicon ?? null),
+        'fallback-icon-name': runtime.bind(() => icon.fallbackIconName),
+      },
       undefined,
     ),
   );
@@ -195,11 +231,17 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
         'hint-text': runtime.bind(() => input.placeholder),
         reactive: runtime.bind(() => !input.disabled),
         can_focus: runtime.bind(() => !input.disabled),
+        class: runtime.bind(() => input.styleClass),
+        style: runtime.bind(() => input.cssStyle),
         text: runtime.bind(() => input.value),
         textChange: (value: string) => {
           input.value = value;
           input.valueChange.emit(value);
         },
+        // Enter is handled by the entry's text, which emits its own activate signal.
+        ref: runtime.bind(() => (entry: { clutter_text: { connect(signal: string, callback: () => void): unknown } }) => {
+          entry.clutter_text.connect('activate', () => input.activated.emit(input.value));
+        }),
       },
       undefined,
     ),
@@ -249,6 +291,8 @@ export function createStUiRegistry(): ComponentRegistry<StActor> {
     (area: GefTextArea, runtime: GtplRenderRuntime<StActor>) => runtime.element(
       'StTextArea',
       {
+        class: runtime.bind(() => area.styleClass),
+        style: runtime.bind(() => area.cssStyle),
         text: runtime.bind(() => area.value),
         textChange: (value: string) => {
           area.value = value;

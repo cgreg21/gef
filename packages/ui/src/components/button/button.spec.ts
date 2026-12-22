@@ -20,7 +20,7 @@ describe('GefButton', () => {
   it('declares its public input and output contract', () => {
     expect(getComponentMetadata(GefButton)).toMatchObject({
       selector: 'GefButton',
-      inputs: ['label', 'disabled'],
+      inputs: ['label', 'disabled', 'iconName', 'gicon', 'fallbackIconName', 'iconSize', 'iconStyleClass', 'styleClass', 'accessibleName', 'visible', 'opacity', 'width', 'height', 'yAlign'],
       outputs: ['clicked'],
     });
   });
@@ -36,24 +36,25 @@ describe('GefButton', () => {
     definition!.render(button, runtime);
 
     expect(element).toHaveBeenCalledWith('StButton', expect.objectContaining({
-      disabled: expect.objectContaining({ kind: 'binding' }),
+      reactive: expect.objectContaining({ kind: 'binding' }),
       clicked: expect.any(Function),
     }), expect.anything());
     const attributes = element.mock.calls[0]![1];
-    const disabled = attributes.disabled as { get(): boolean };
+    expect(attributes).not.toHaveProperty('disabled');
+    const reactive = attributes.reactive as { get(): boolean };
     const label = text.mock.calls[0]![0] as { get(): string };
-    let renderedDisabled = true;
+    let renderedReactive = false;
     let renderedLabel = '';
     const stop = effect(() => {
-      renderedDisabled = disabled.get();
+      renderedReactive = reactive.get();
       renderedLabel = label.get();
     });
-    expect(renderedDisabled).toBe(false);
+    expect(renderedReactive).toBe(true);
     expect(renderedLabel).toBe('Save');
 
     button.disabled = true;
     button.label = 'Saved';
-    expect(renderedDisabled).toBe(true);
+    expect(renderedReactive).toBe(false);
     expect(renderedLabel).toBe('Saved');
     (attributes.clicked as () => void)();
     expect(clicked).toHaveBeenCalledOnce();

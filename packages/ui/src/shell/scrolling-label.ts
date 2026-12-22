@@ -35,8 +35,7 @@ export class GefScrollingLabel {
   /** Called with the St.Label: it keeps its text on one line and restarts the scroll when the text changes. */
   attachLabel(label: any): void {
     label.clutter_text.ellipsize = shellModules().Pango.EllipsizeMode.NONE;
-    const id = label.connect('notify::text', () => this.restart());
-    this.cleanups.push(() => label.disconnect(id));
+    label.connect('notify::text', () => this.restart());
   }
 
   /** Called with the St.ScrollView: it restarts the scroll when its size or the motion settings change. */
@@ -45,20 +44,20 @@ export class GefScrollingLabel {
     this.scroll = scroll;
     const motion = St.Settings.get();
     const adjustment = scroll.hadjustment;
-    const signals: [any, number][] = [
-      [adjustment, adjustment.connect('changed', () => this.restart())],
-      [scroll, scroll.connect('notify::mapped', () => this.restart())],
-      [motion, motion.connect('notify::enable-animations', () => this.restart())],
-    ];
+    adjustment.connect('changed', () => this.restart());
+    scroll.connect('notify::mapped', () => this.restart());
+    // Only the settings outlive the view: the handlers of the scroll view and its adjustment go with them.
+    const settings = [motion.connect('notify::enable-animations', () => this.restart())];
     if ('ReducedMotion' in St)
-      signals.push([motion, motion.connect('notify::reduced-motion', () => this.restart())]);
-    this.cleanups.push(() => signals.forEach(([source, id]) => source.disconnect(id)));
+      settings.push(motion.connect('notify::reduced-motion', () => this.restart()));
+    this.cleanups.push(() => settings.forEach(id => motion.disconnect(id)));
   }
 
   onDestroy(): void {
+    // The view is destroyed with its scroll view, whose adjustment is already gone: it must not be reset.
+    this.scroll = null;
     this.stop();
     this.cleanups.splice(0).forEach(cleanup => cleanup());
-    this.scroll = null;
   }
 
   private stop(): void {
@@ -66,7 +65,6 @@ export class GefScrollingLabel {
       shellModules().GLib.source_remove(this.timer);
       this.timer = 0;
     }
-    // The adjustment is already gone when the view is destroyed with its scroll view.
     const adjustment = this.scroll?.hadjustment;
     if (adjustment)
       adjustment.value = adjustment.lower;
@@ -108,15 +106,16 @@ export function renderScrollingLabel(instance: GefScrollingLabel, runtime: GtplR
     class: runtime.bind(() => instance.styleClass),
     text: runtime.bind(() => instance.text),
     visible: runtime.bind(() => instance.visible),
-    ref: runtime.bind(() => (node: any) => instance.attachLabel(node)),
   }, undefined);
+  instance.attachLabel(label);
   const box = runtime.element('StBoxLayout', {}, label);
-  return runtime.element('StScrollView', {
+  const scroll = runtime.element('StScrollView', {
     xExpand: true,
     visible: runtime.bind(() => instance.visible),
     clipToAllocation: true,
     hscrollbarPolicy: EXTERNAL,
     vscrollbarPolicy: NEVER,
-    ref: runtime.bind(() => (node: any) => instance.attachScroll(node)),
   }, box);
+  instance.attachScroll(scroll);
+  return scroll;
 }

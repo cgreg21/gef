@@ -155,6 +155,8 @@ export function createGtplRenderRuntime<Node>(
     try { return callback(); }
     finally { activeContexts.length -= contexts.length; }
   };
+  /** Builds a branch or a row. Untracked: a signal read meanwhile (by a `[ref]`, by a child component) must not build it again. */
+  const build = <T>(contexts: readonly Signal<number>[], render: () => T): T => untracked(() => withContexts(contexts, render));
   const bind = <T>(get: () => T): GtplBinding<T> => {
     const contexts = captureContexts();
     return {
@@ -277,8 +279,8 @@ export function createGtplRenderRuntime<Node>(
     fragment: (children) => track(host.fragment(children)),
     if: (condition, render, fallback) => {
       const contexts = captureContexts();
-      const renderBranch = (value: unknown): Node => withContexts(contexts, () => render(value as never));
-      const renderFallback = (): Node => withContexts(contexts, () => fallback?.() ?? track(host.fragment([])));
+      const renderBranch = (value: unknown): Node => build(contexts, () => render(value as never));
+      const renderFallback = (): Node => build(contexts, () => fallback?.() ?? track(host.fragment([])));
       if (!isGtplBinding(condition)) return condition ? renderBranch(condition) : renderFallback();
       // Re-render only when the branch changes: `@if (count() > 0)` keeps its widgets while
       // count goes from 1 to 2. With `as alias`, the branch also re-renders for a new value.
@@ -319,7 +321,7 @@ export function createGtplRenderRuntime<Node>(
               key,
               index,
               value,
-              render: () => withContexts(contexts, () => {
+              render: () => build(contexts, () => {
                 const revision = signal(0);
                 rowRevision = revision;
                 activeContexts.push(revision);
@@ -374,9 +376,9 @@ export function createGtplRenderRuntime<Node>(
       const contexts = captureContexts();
       const scopedCases = cases.map((branch) => ({
         values: branch.values,
-        render: () => withContexts(contexts, branch.render),
+        render: () => build(contexts, branch.render),
       }));
-      const scopedDefault = renderDefault ? () => withContexts(contexts, renderDefault) : undefined;
+      const scopedDefault = renderDefault ? () => build(contexts, renderDefault) : undefined;
       const render = (current: unknown): Node => {
         for (const branch of scopedCases) {
           if (branch.values.some((candidate) => Object.is(candidate, current))) return branch.render();

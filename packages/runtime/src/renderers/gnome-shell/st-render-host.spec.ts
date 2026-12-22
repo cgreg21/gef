@@ -233,6 +233,18 @@ describe('createStRenderHost', () => {
   });
 
 
+  it('calls a [ref] with the finished actor instead of setting it as a GObject property', () => {
+    const host = createStRenderHost(createSt());
+    const runtime = createGtplRenderRuntime(host);
+    const seen: unknown[] = [];
+    const drawing = (actor: StActor) => { seen.push(actor); };
+    const area = host.element('StDrawingArea', { ref: drawing }, undefined) as FakeActor;
+    const bound = host.element('StWidget', { ref: runtime.bind(() => drawing) }, undefined) as FakeActor;
+    expect(seen).toEqual([area, bound]);
+    expect(area.properties).not.toHaveProperty('ref');
+    expect(bound.properties).not.toHaveProperty('ref');
+  });
+
   it('applies static and reactive inline styles to native St widgets', () => {
     const host = createStRenderHost(createSt());
     const style = signal('color: red;');
@@ -814,6 +826,82 @@ describe('createStRenderHost', () => {
     expect(renders).toBe(2);
     host.destroy(list);
   });
+  it('builds a branch once when a signal read while building it changes', () => {
+    const host = createStRenderHost({ BoxLayout: FakeActor, Label: FakeActor, Icon: FakeActor, Button: FakeActor, Bin: FakeBin, Widget: FakeActor });
+    const runtime = createGtplRenderRuntime(host);
+    const note = signal('a');
+    const kind = signal('entry');
+    // As a `[ref]` does, to fill the entry it receives.
+    const entry = vi.fn(() => host.text(note.get()));
+    const branch = runtime.if(runtime.bind(() => kind.get() === 'entry'), entry) as FakeActor;
+    const cases = runtime.switch(runtime.bind(() => kind.get()), [{ values: ['entry'], render: entry }]) as FakeActor;
+    const mounted = [branch.children[0], cases.children[0]];
+    note.set('ab');
+    expect(entry).toHaveBeenCalledTimes(2);
+    expect([branch.children[0], cases.children[0]]).toEqual(mounted);
+    expect((mounted[0] as FakeActor).destroyed).toBe(false);
+  });
+
+  it('hides the box of an `@if` or a `@switch` that shows nothing', () => {
+    const Bin = class extends FakeBin {};
+    const host = createStRenderHost({ BoxLayout: class extends FakeActor {}, Label: FakeActor, Icon: FakeActor, Button: FakeActor, Bin, Widget: FakeActor });
+    const runtime = createGtplRenderRuntime(host);
+    const shown = signal(false);
+    const branch = runtime.if(runtime.bind(() => shown.get()), () => host.text('a')) as FakeActor;
+    const cases = runtime.switch(runtime.bind(() => shown.get()), [{ values: [true], render: () => host.text('a') }]) as FakeActor;
+    expect([branch, cases].map((box) => box.properties.visible)).toEqual([false, false]);
+    shown.set(true);
+    expect([branch, cases].map((box) => box.properties.visible)).toEqual([true, true]);
+  });
+
+  it('puts several children of an StWidget in it directly, for its layout manager', () => {
+    const host = createStRenderHost({ BoxLayout: FakeActor, Label: FakeActor, Icon: FakeActor, Button: FakeActor, Bin: FakeBin, Widget: FakeActor });
+    const [drawing, label] = [host.text('drawing'), host.text('label')];
+    const stack = host.element('StWidget', {}, host.fragment([drawing, label])) as FakeActor;
+    expect(stack.children).toEqual([drawing, label]);
+    expect((label as FakeActor).destroyed).toBe(false);
+  });
+
+  it('keeps the icon name of an StIcon while it has no gicon', () => {
+    // As in St, the last source set replaces the other one.
+    class FakeIcon extends FakeActor {
+      override set_property(name: string, value: unknown): void {
+        super.set_property('source', value);
+        super.set_property(name, value);
+      }
+    }
+    const host = createStRenderHost({ BoxLayout: FakeActor, Label: FakeActor, Icon: FakeIcon, Button: FakeActor, Bin: FakeBin, Widget: FakeActor });
+    const runtime = createGtplRenderRuntime(host);
+    const iconName = signal('media-playback-start');
+    const gicon = signal<unknown>(null);
+    const icon = host.element('StIcon', { 'icon-name': runtime.bind(() => iconName.get()), gicon: runtime.bind(() => gicon.get()) }, undefined) as FakeActor;
+    expect(icon.properties.source).toBe('media-playback-start');
+    const cover = {};
+    gicon.set(cover);
+    iconName.set('media-playback-pause');
+    expect(icon.properties.source).toBe(cover);
+    gicon.set(null);
+    expect(icon.properties.source).toBe('media-playback-pause');
+  });
+
+  it('gives the direction of a Flex to its branches, fragments and loops', () => {
+    const host = createStRenderHost({ BoxLayout: FakeActor, Label: FakeActor, Icon: FakeActor, Button: FakeActor, Bin: FakeBin, Widget: FakeActor });
+    const runtime = createGtplRenderRuntime(host);
+    const direction = signal<'row' | 'column'>('column');
+    const open = signal(false);
+    const pair = () => host.fragment([host.text('a'), host.text('b')]);
+    const branch = host.conditional(runtime.bind(() => open.get()), pair, pair) as FakeActor;
+    const loop = host.repeat(runtime.bind(() => ({ items: [{ key: 1, value: 1, index: 0, node: pair() }] }))) as FakeActor;
+    const flex = host.element('Flex', { direction: runtime.bind(() => direction.get()) }, host.fragment([branch, loop])) as FakeActor;
+    const axes = () => [flex, branch.children[0], loop, loop.children[0]].map((node) => (node as FakeActor).properties.orientation);
+    expect(axes()).toEqual([1, 1, 1, 1]);
+    open.set(true);
+    expect(axes()).toEqual([1, 1, 1, 1]);
+    direction.set('row');
+    expect(axes()).toEqual([0, 0, 0, 0]);
+    expect(branch.properties.orientation).toBeUndefined();
+  });
+
   it('updates nested St branches and loops when a parent row changes', () => {
     const host = createStRenderHost(createSt());
     const runtime = createGtplRenderRuntime(host);

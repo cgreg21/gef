@@ -188,7 +188,8 @@ function buildElements(modules: ShellModules): ShellElements {
   }
 
   /** `<ClutterClone [source]="actor" />`: a live copy of another actor (a window's surface, for example). */
-  const clone = (props: Props) => withRef(new Clutter.Clone(props));
+  // A function declaration, not an arrow: the renderer builds every element with `new`, and arrows are not constructible.
+  function clone(props: Props) { return withRef(new Clutter.Clone(props)); }
 
   const namespace = new Proxy(St, {
     get: (target, key) => key === 'BoxLayout' ? FragmentBox : key === 'Bin' ? ConditionalBox : (target as any)[key],

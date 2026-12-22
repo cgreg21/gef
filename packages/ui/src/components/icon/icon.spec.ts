@@ -23,7 +23,7 @@ describe('GefIcon', () => {
   it('declares a reactive iconName input', () => {
     expect(getComponentMetadata(GefIcon)).toMatchObject({
       selector: 'GefIcon',
-      inputs: ['iconName'],
+      inputs: ['iconName', 'size', 'styleClass', 'cssStyle', 'gicon', 'fallbackIconName'],
       outputs: [],
     });
   });

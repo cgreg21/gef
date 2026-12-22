@@ -1,6 +1,6 @@
 declare function logError(error: unknown, message: string): void;
 
-import { DelegateManager, LifecycleScope } from '../../../runtime/src/index.js';
+import { DelegateManager, LifecycleScope, removeAction } from '../../../runtime/src/index.js';
 import { shellModules } from './mount.js';
 
 /** Shell actors are typed loosely here: GEF reads them structurally (see ShellActor). */
@@ -145,7 +145,7 @@ export class DragAndDropController {
             if (!actorDestroying) {
                 for (const action of dragActions) {
                     try {
-                        actor.remove_action(action);
+                        removeAction(actor, action);
                     } catch (error) {
                         logCleanupError(error, 'Unable to remove g-os drag gesture');
                     }

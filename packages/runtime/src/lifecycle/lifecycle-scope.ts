@@ -1,6 +1,7 @@
 import { ChromeActorManager } from '../chrome/chrome-actor-manager.js';
 import { AnimationManager } from '../animation/animation-manager.js';
 import { ResourceScope } from '../resources/resource-scope.js';
+import { disconnect } from '../resources/signal-disconnect.js';
 import type { TaskScheduler } from '../scheduling/task-scheduler.js';
 
 /**
@@ -24,7 +25,7 @@ export class LifecycleScope<T extends object = object> {
         emitter: { disconnect(id: number): void },
         signalId: number,
     ): void {
-        this.cleanup.add(() => emitter.disconnect(signalId));
+        this.cleanup.add(disconnect(emitter, signalId));
     }
 
     run(callback: () => void): void {

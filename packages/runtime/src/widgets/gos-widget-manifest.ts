@@ -22,7 +22,8 @@ export const GOS_WIDGET_PACKAGE_LIMITS = Object.freeze({
 /** Configuration keys g-os adds to every widget for its card appearance; a package cannot redeclare them. */
 export const GOS_WIDGET_RESERVED_CONFIGURATION_KEYS: readonly string[] = Object.freeze(['background-style', 'background-color', 'shadow']);
 
-export type GosWidgetTarget = 'desktop' | 'dock';
+/** Surfaces a widget can run on: the desktop, the Dock, or the top bar (one widget per bar item). */
+export type GosWidgetTarget = 'desktop' | 'dock' | 'topbar';
 
 interface GosWidgetFieldBase<Type extends string, Value> {
   readonly key: string;
@@ -92,8 +93,8 @@ export function validateGosWidgetManifest(value: unknown): string[] {
     errors.push('icon must be a themed icon name.');
   }
   if (!Array.isArray(value.targets) || value.targets.length === 0
-    || value.targets.some((target) => target !== 'desktop' && target !== 'dock')) {
-    errors.push('targets must list "desktop", "dock" or both.');
+    || value.targets.some((target) => target !== 'desktop' && target !== 'dock' && target !== 'topbar')) {
+    errors.push('targets must list "desktop", "dock", "topbar" or several of them.');
   } else if (new Set(value.targets).size !== value.targets.length) {
     errors.push('targets must not repeat a surface.');
   }

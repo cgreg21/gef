@@ -41,7 +41,7 @@ describe('validateGosWidgetManifest', () => {
       expect.stringContaining('preview: invalid package path'),
       expect.stringContaining('css: invalid package path'),
       'icon must be a themed icon name.',
-      'targets must list "desktop", "dock" or both.',
+      'targets must list "desktop", "dock", "topbar" or several of them.',
       'size.columns and size.rows must be integers from 1 to 40.',
       'minimum.width and minimum.height must be integers from 1 to 320 pixels.',
     ]);

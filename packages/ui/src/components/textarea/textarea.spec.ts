@@ -18,7 +18,7 @@ describe('GefTextArea', () => {
   it('declares value input and valueChange output', () => {
     expect(getComponentMetadata(GefTextArea)).toMatchObject({
       selector: 'GefTextArea',
-      inputs: ['value'],
+      inputs: ['value', 'styleClass', 'cssStyle'],
       outputs: ['valueChange'],
     });
   });

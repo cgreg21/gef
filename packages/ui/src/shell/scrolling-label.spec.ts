@@ -12,7 +12,11 @@ describe('GefScrollingLabel', () => {
     const instance = new GefScrollingLabel();
     instance.text = 'Titre';
     instance.styleClass = 'title';
+    const attached: string[] = [];
+    instance.attachLabel = (label: any) => { attached.push(label.name); };
+    instance.attachScroll = (node: any) => { attached.push(node.name); };
     const view = renderScrollingLabel(instance, runtime as any) as any;
+    expect(attached).toEqual(['StLabel', 'StScrollView']);
     expect(view.name).toBe('StScrollView');
     expect(view.attributes.hscrollbarPolicy).toBe(3);
     expect(view.attributes.vscrollbarPolicy).toBe(2);
@@ -26,6 +30,8 @@ describe('GefScrollingLabel', () => {
   it('hides the view with its visible input', () => {
     const instance = new GefScrollingLabel();
     instance.visible = false;
+    instance.attachLabel = () => {};
+    instance.attachScroll = () => {};
     const view = renderScrollingLabel(instance, runtime as any) as any;
     expect(view.attributes.visible).toBe(false);
   });

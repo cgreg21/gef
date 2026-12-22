@@ -16,10 +16,10 @@ function createRuntime<Node>() {
 }
 
 describe('GefLabel', () => {
-  it('declares a text input', () => {
+  it('declares its text and Shell style inputs', () => {
     expect(getComponentMetadata(GefLabel)).toMatchObject({
       selector: 'GefLabel',
-      inputs: ['text'],
+      inputs: ['text', 'styleClass', 'cssStyle', 'expand', 'xAlign', 'yAlign'],
       outputs: [],
     });
   });
@@ -35,9 +35,9 @@ describe('GefLabel', () => {
     const { runtime, element } = createRuntime<StActor | GtkActor>();
     definition!.render(label, runtime as never);
 
-    expect(element).toHaveBeenCalledWith(nativeName, {
+    expect(element).toHaveBeenCalledWith(nativeName, expect.objectContaining({
       [property]: expect.objectContaining({ kind: 'binding' }),
-    }, undefined);
+    }), undefined);
     const binding = element.mock.calls[0]![1][property] as { get(): string };
     let rendered = '';
     const stop = effect(() => { rendered = binding.get(); });

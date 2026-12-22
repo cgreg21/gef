@@ -21,10 +21,4 @@ export interface ShellModules {
   readonly global: { readonly stage: unknown };
   /** `resource:///org/gnome/shell/ui/dnd.js`, for drag and drop (`makeDraggable`, drag monitors). */
   readonly DND?: any;
-  /** `resource:///org/gnome/shell/ui/main.js`, for the window capture of the blur effects. */
-  readonly Main?: any;
-  /** `gi://Meta`, `gi://Mtk` and `gi://Cogl`, for the blur effects. */
-  readonly Meta?: any;
-  readonly Mtk?: any;
-  readonly Cogl?: any;
 }

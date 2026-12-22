@@ -155,6 +155,12 @@ function propertyName(name: string): string {
     .replace(/^_/, '');
 }
 
+/** `set_property` cannot pass a null object (a GIcon, a child) in GJS: the property accessor can. */
+function setActorProperty(actor: StActor, property: string, value: unknown): void {
+  if ((value === null || value === undefined) && property in actor) (actor as unknown as Record<string, unknown>)[property] = null;
+  else actor.set_property(property, value);
+}
+
 function appendChildren(parent: StActor, children: readonly StActor[]): void {
   if (typeof parent.set_child === 'function') {
     if (children.length > 1) throw new Error('This St container accepts only one child.');
@@ -203,6 +209,14 @@ export function createStRenderHost(
   const destroyed = new WeakSet<StActor>();
   const actorResources = new WeakMap<StActor, ResourceScope>();
   const fragmentChildren = new WeakMap<StActor, readonly StActor[]>();
+  /**
+   * The boxes that stand in for the content of an `@if`, a `@switch`, an `@for` or a fragment: their content is laid
+   * out as if it were in the parent Flex itself, so they take its direction, now and when it changes.
+   */
+  const axisFollowers = new WeakMap<StActor, (axis: number) => void>();
+  const followAxis = (node: StActor, axis: number | undefined): void => {
+    if (axis !== undefined) axisFollowers.get(node)?.(axis);
+  };
   const growth = new FlexWeights<StActor>();
   // St takes a single inline stylesheet. Keep component styles, host bindings
   // and the layout's reserved spacing declaration when any one of them changes.
@@ -237,6 +251,69 @@ export function createStRenderHost(
       return actor;
     } catch (error) {
       for (const child of children) destroyActor(child);
+      destroyActor(actor);
+      throw error;
+    }
+  };
+
+  const makeFragment = (children: readonly StActor[]): StActor => {
+    const actor = makeContainer(children);
+    fragmentChildren.set(actor, children);
+    axisFollowers.set(actor, axis => {
+      actor.set_property('orientation', axis);
+      for (const child of children) followAxis(child, axis);
+    });
+    return actor;
+  };
+
+  /** Takes the children of a fragment out of its box, so that another container can hold them. */
+  const unwrapFragment = (fragment: StActor, children: readonly StActor[]): void => {
+    for (const child of children) fragment.remove_child?.(child);
+    fragmentChildren.delete(fragment);
+    destroyActor(fragment);
+  };
+
+  /** The box of an `@if` or a `@switch`: it holds the content given by `select`, which is replaced when it changes. */
+  const makeBranch = (select: () => StActor): StActor => {
+    const actor = new St.Bin({});
+    // The boxes of the Shell host (shell-host.ts) are box layouts that already follow their content.
+    const followsContent = (actor as unknown) instanceof St.BoxLayout;
+    const resources = new ResourceScope();
+    let current: StActor | undefined;
+    let axis: number | undefined;
+    axisFollowers.set(actor, value => { axis = value; if (current) followAxis(current, axis); });
+    actor.connect('destroy', () => {
+      destroyed.add(actor);
+      resources.dispose();
+    });
+    try {
+      resources.add(effect(() => {
+        const next = select();
+        if (next === current) return;
+        if (!actor.set_child) {
+          destroyActor(next);
+          throw new Error('This St container cannot set child actors.');
+        }
+        let detached = false;
+        try {
+          if (current) {
+            actor.set_child(null);
+            detached = true;
+          }
+          actor.set_child(next);
+        } catch (error) {
+          destroyActor(next);
+          if (detached && current) actor.set_child(current);
+          throw error;
+        }
+        if (current) destroyActor(current);
+        current = next;
+        followAxis(next, axis);
+        // A branch that shows nothing takes no room, and no gap of its parent either.
+        if (!followsContent) actor.set_property('visible', fragmentChildren.get(next)?.length !== 0);
+      }));
+      return actor;
+    } catch (error) {
       destroyActor(actor);
       throw error;
     }
@@ -338,6 +415,7 @@ export function createStRenderHost(
       const events: Array<[string, (...args: unknown[]) => unknown]> = [];
       const bindings: Array<[string, GtplBinding<unknown>]> = [];
       let styleValue: unknown;
+      let refValue: unknown;
       let styleBindingValue: unknown;
       const classes: string[] = [];
       const classBindings: Array<{ name?: string; binding: GtplBinding<unknown> }> = [];
@@ -353,6 +431,8 @@ export function createStRenderHost(
       const passwordChange = name === 'StPasswordEntry' ? attributes.textChange : undefined;
       for (const [attribute, value] of Object.entries(attributes)) {
         if (attribute === 'grow') continue;
+        // `[ref]` is called with the finished actor, as the Shell host does; it is not a property.
+        if (attribute === 'ref') { refValue = value; continue; }
         if (name === 'Flex' && attribute === 'wrap') continue;
         if (attribute === 'style') { styleValue = value; continue; }
         if (attribute === 'styleBinding') { styleBindingValue = value; continue; }
@@ -593,6 +673,17 @@ export function createStRenderHost(
           });
           resources.add(() => actor.disconnect(id));
         }
+        // An St.Icon has one source: setting its gicon, even to null, replaces its icon name, and the reverse. Here the
+        // gicon wins while there is one, and the icon name comes back when the gicon is cleared.
+        const icon: Record<string, unknown> = { gicon: properties.gicon, icon_name: properties.icon_name ?? properties['icon-name'] };
+        const setBoundProperty = (property: string, value: unknown): void => {
+          const key = property.replace(/-/g, '_');
+          if (name === 'StIcon' && key in icon) {
+            icon[key] = value;
+            if (icon.gicon) setActorProperty(actor, 'gicon', icon.gicon);
+            else setActorProperty(actor, 'icon-name', icon.icon_name);
+          } else setActorProperty(actor, property, value);
+        };
         for (const [property, binding] of bindings) {
           let previous: unknown;
           let initialized = false;
@@ -601,16 +692,12 @@ export function createStRenderHost(
             if (initialized && Object.is(value, previous)) return;
             initialized = true;
             previous = value;
-            actor.set_property(property, value);
+            setBoundProperty(property, value);
           }));
         }
         if (items) {
           const nodes = items;
-          if (children && nested) {
-            for (const node of nodes) children.remove_child?.(node);
-            fragmentChildren.delete(children);
-            destroyActor(children);
-          }
+          if (children && nested) unwrapFragment(children, nested);
           if (flow) {
             appendChildren(actor, nodes);
             configureFlow(attributes, resources, (axis, gap, equal) => {
@@ -630,7 +717,11 @@ export function createStRenderHost(
                   resources.add(() => { if (!destroyed.has(node)) node.disconnect(id); });
                 }
               },
-              orientation: axis => grid ? grid.set_orientation(axis) : actor.set_property('orientation', axis),
+              orientation: axis => {
+                if (grid) { grid.set_orientation(axis); return; }
+                actor.set_property('orientation', axis);
+                for (const node of nodes) followAxis(node, axis);
+              },
               inheritExpand(axis, expand) {
                 const key = expansion[axis];
                 if (!('expand' in attributes || Object.keys(attributes).some(k => propertyName(k) === key))) actor.set_property(key, expand);
@@ -692,9 +783,16 @@ export function createStRenderHost(
               appendChildren(row, nodes.slice(index, index + gridColumns));
             }
           }
+        } else if (name === 'StWidget' && children && fragmentChildren.has(children)) {
+          // A plain widget places its children by its layout manager (a stack, for example), so it holds them itself.
+          const nodes = fragmentChildren.get(children)!;
+          unwrapFragment(children, nodes);
+          appendChildren(actor, nodes);
         } else if (name !== 'StTextArea') {
           appendChildren(actor, children ? [children] : []);
         }
+        const ref = isGtplBinding(refValue) ? refValue.get() : refValue;
+        if (typeof ref === 'function') ref(actor);
         return actor;
       } catch (error) {
         destroyActor(actor);
@@ -720,93 +818,28 @@ export function createStRenderHost(
       }));
       return actor;
     },
-    conditional(condition, render, fallback) {
-      const actor = new St.Bin({});
-      const resources = new ResourceScope();
-      let current: StActor | undefined;
-      actor.connect('destroy', () => {
-        destroyed.add(actor);
-        resources.dispose();
-      });
-      try {
-        resources.add(effect(() => {
-        const value = condition.get();
-        const next = value ? render(value) : fallback();
-        if (next === current) return;
-        if (!actor.set_child) {
-          destroyActor(next);
-          throw new Error('This St container cannot set child actors.');
-        }
-        let detached = false;
-        try {
-          if (current) {
-            actor.set_child(null);
-            detached = true;
-          }
-          actor.set_child(next);
-        } catch (error) {
-          if (next !== current) destroyActor(next);
-          if (detached && current) actor.set_child(current);
-          throw error;
-        }
-        if (current) destroyActor(current);
-        current = next;
-        }));
-        return actor;
-      } catch (error) {
-        destroyActor(actor);
-        throw error;
-      }
-    },
-    switch(value, cases, renderDefault) {
-      const actor = new St.Bin({});
-      const resources = new ResourceScope();
-      let current: StActor | undefined;
-      actor.connect('destroy', () => {
-        destroyed.add(actor);
-        resources.dispose();
-      });
-      try {
-        resources.add(effect(() => {
-        const selected = cases.find((branch) => branch.values.some((candidate) => Object.is(candidate, value.get())));
-        const next = selected?.render() ?? renderDefault?.() ?? makeContainer([]);
-        if (next === current) return;
-        if (!actor.set_child) {
-          destroyActor(next);
-          throw new Error('This St container cannot set child actors.');
-        }
-        let detached = false;
-        try {
-          if (current) {
-            actor.set_child(null);
-            detached = true;
-          }
-          actor.set_child(next);
-        } catch (error) {
-          if (next !== current) destroyActor(next);
-          if (detached && current) actor.set_child(current);
-          throw error;
-        }
-        if (current) destroyActor(current);
-        current = next;
-        }));
-        return actor;
-      } catch (error) {
-        destroyActor(actor);
-        throw error;
-      }
-    },
-    fragment(children) {
-      const actor = makeContainer(children);
-      fragmentChildren.set(actor, children);
-      return actor;
-    },
+    conditional: (condition, render, fallback) => makeBranch(() => {
+      const value = condition.get();
+      return value ? render(value) : fallback();
+    }),
+    switch: (value, cases, renderDefault) => makeBranch(() => {
+      const current = value.get();
+      const selected = cases.find((branch) => branch.values.some((candidate) => Object.is(candidate, current)));
+      return selected?.render() ?? renderDefault?.() ?? makeFragment([]);
+    }),
+    fragment: makeFragment,
     repeat(state: GtplBinding<GtplRepeatState<StActor>>) {
       const actor = new St.BoxLayout(options.fragmentOrientation === undefined ? {} : { orientation: options.fragmentOrientation });
       const resources = new ResourceScope();
       let previousItems: GtplRepeatItem<StActor>[] = [];
       let previousEmpty: StActor | undefined;
       let mountedChildren: StActor[] = [];
+      let axis: number | undefined;
+      axisFollowers.set(actor, value => {
+        axis = value;
+        actor.set_property('orientation', value);
+        for (const child of mountedChildren) followAxis(child, value);
+      });
       actor.connect('destroy', () => { destroyed.add(actor); resources.dispose(); });
       try {
         resources.add(effect(() => {
@@ -838,6 +871,7 @@ export function createStRenderHost(
             mountedChildren = syncRepeatChildren(actor, mountedChildren, nextChildren);
             for (const previous of oldByKey.values()) if (previous.node) destroyActor(previous.node);
             if (previousEmpty && previousEmpty !== nextState.empty) destroyActor(previousEmpty);
+            for (const child of mountedChildren) followAxis(child, axis);
           }
           previousItems = nextItems;
           previousEmpty = nextState.empty;

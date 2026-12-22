@@ -103,8 +103,9 @@ jobs:
           for (const path of required) {
             if (!files.has(path)) throw new Error(`Required npm package file is missing: ${path}`);
           }
+          const packagerTypes = ['scripts/package-shell.d.mts'];
           for (const path of files) {
-            if (/^(?:packages|scripts|tests|node_modules)\//.test(path) && !packagers.includes(path)) {
+            if (/^(?:packages|scripts|tests|node_modules)\//.test(path) && !packagers.includes(path) && !packagerTypes.includes(path)) {
               throw new Error(`Development-only file leaked into npm package: ${path}`);
             }
           }

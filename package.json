@@ -1,6 +1,6 @@
 {
   "name": "gnome-extension-framework",
-  "version": "0.1.0-alpha.10",
+  "version": "0.1.0-alpha.11",
   "private": false,
   "description": "A TypeScript framework and native UI component library for GNOME Shell 51 and GTK4.",
   "type": "module",

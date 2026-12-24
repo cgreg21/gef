@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import {
   ResourceScope,
@@ -9,7 +10,6 @@ import {
   mountGtplTemplate,
   type StClutterNamespace,
   type StNamespace,
-  loadStStylesheet,
 } from '../../runtime/src/index.js';
 import renderTemplate from './template.js';
 
@@ -23,8 +23,6 @@ export default class GefHelloWorldExtension extends Extension {
     this.scope = scope;
 
     try {
-      loadStStylesheet(this, scope);
-
       const settingsScope = new ResourceScope();
       scope.add(() => settingsScope.dispose());
       const enabled = bindGSettingsBoolean(this.getSettings(), 'enabled', settingsScope);
@@ -32,7 +30,10 @@ export default class GefHelloWorldExtension extends Extension {
       const view = mountGtplTemplate({ enabled }, renderTemplate, host);
       scope.add(() => view.dispose());
 
-      Main.panel.addToStatusArea('gef-hello-world', view.node);
+      const indicator = new PanelMenu.Button(0, 'gef-hello-world');
+      scope.add(() => indicator.destroy());
+      indicator.add_child(view.node);
+      Main.panel.addToStatusArea('gef-hello-world', indicator);
     } catch (error) {
       scope.dispose();
       this.scope = undefined;

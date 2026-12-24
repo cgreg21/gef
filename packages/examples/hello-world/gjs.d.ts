@@ -11,20 +11,23 @@ declare module 'gi://St' {
 }
 
 declare module 'resource:///org/gnome/shell/ui/main.js' {
-  const Main: {
-    readonly panel: {
-      addToStatusArea(name: string, actor: unknown): void;
-    };
+  export const panel: {
+    addToStatusArea(name: string, actor: unknown): void;
   };
-  export default Main;
+}
+
+declare module 'resource:///org/gnome/shell/ui/panelMenu.js' {
+  export class Button {
+    constructor(alignment: number, name: string);
+    add_child(child: unknown): void;
+    destroy(): void;
+  }
 }
 
 declare module 'resource:///org/gnome/shell/extensions/extension.js' {
   export class Extension {
     enable(): void;
     disable(): void;
-    loadStylesheet(): void;
-    unloadStylesheet(): void;
     getSettings(): GSettings;
   }
 }

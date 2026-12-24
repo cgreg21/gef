@@ -32,7 +32,11 @@ chmod 700 "$runtime_dir"
 trap 'rm -rf "$data_home" "$runtime_dir" 2>/dev/null || true' EXIT
 export XDG_DATA_HOME="$data_home"
 export XDG_CACHE_HOME="$data_home/cache"
-mkdir -p "$XDG_CACHE_HOME"
+# `gnome-extensions enable` and `disable` write the settings of the Shell: never those of the user.
+export XDG_CONFIG_HOME="$data_home/config"
+export XDG_STATE_HOME="$data_home/state"
+export GVFS_DISABLE_FUSE=1
+mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME"
 export XDG_RUNTIME_DIR="$runtime_dir"
 export LIBGL_ALWAYS_SOFTWARE=1
 # The state of the extensions is read from the output of gnome-extensions, which is translated.

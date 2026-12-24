@@ -19,7 +19,7 @@
     "styles": "node dist/cli/src/index.js styles packages/examples/hello-world/stylesheet.scss dist/styles.css",
     "dev:watch": "node scripts/dev-watch.mjs",
     "prepack": "npm run build",
-    "test:gnome": "npm run build && npm run package:example && bash scripts/test-gnome-shell-51.sh",
+    "test:gnome": "npm run build && npm run package:example && bash scripts/test-gnome-shell-51.sh dist/gef-hello-world@example.com.shell-extension.zip",
     "test:gtk": "npm run build && npm run package:example && node dist/cli/src/index.js compile tests/gtk4/two-way.gtpl dist/two-way.js && GTK_A11Y=none xvfb-run -a gjs -m tests/gtk4/smoke.js",
     "prepublishOnly": "npm run check",
     "build:ui-showcase": "npm run build && node dist/cli/src/index.js compile packages/examples/ui-showcase/template.gtpl dist/examples/ui-showcase/template.js",

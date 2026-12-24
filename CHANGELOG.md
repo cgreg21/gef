@@ -14,6 +14,8 @@ Added:
 - `dbusProxy(Gio, target, scope)` creates a D-Bus proxy in the background and frees it with its scope, and `PowerDevices` follows the devices of UPower: batteries, mice, headsets…
 - GNOME Shell: `addShortcut(scope, settings, key, modes, run)` for a keyboard shortcut that lasts as long as its scope, `createTaskScheduler()` and `every(seconds, callback, scope)`.
 - `parseColor` and `cssColor` for hexadecimal colours, `textStyle` and `coverStyle` for St styles, `rateText`, `batteryIcon`, `percentOf`, `scrollSteps` and `registerUniqueClass`.
+- `runProgram(Gio, command, cancellable, input)`, `readBytes`, `readText`, `readPicture` and `readSelection` run and read in the background; `watchFile` and `watchFolder` follow files until their scope is disposed.
+- `readList`, `readRecord` and `isRecord` read the JSON of a setting without ever throwing.
 - `gef widget-release` zips a g-os widget for a release, and `testGosWidget` runs the tests that every widget has in common.
 - `gioCall` wraps a Gio `_async`/`_finish` pair in a promise, and `folderBatches` reads a folder in batches.
 

@@ -1,3 +1,4 @@
+import { readBytes } from './files.js';
 import { ResourceScope } from '../resources/resource-scope.js';
 import { disconnect } from '../resources/signal-disconnect.js';
 
@@ -108,17 +109,7 @@ export interface GioFileNamespace {
 
 /** Creates an asynchronous UTF-8 reader for GIO files, including procfs/sysfs paths. */
 export function createGioTextFileReader(Gio: GioFileNamespace): (path: string) => Promise<string> {
-  return (path) => new Promise((resolve, reject) => {
-    const file = Gio.File.new_for_path(path);
-    file.load_contents_async(null, (source, result) => {
-      try {
-        const [, contents] = source.load_contents_finish(result);
-        resolve(new TextDecoder('utf-8', { fatal: true }).decode(contents));
-      } catch (error) {
-        reject(error);
-      }
-    });
-  });
+  return async (path) => new TextDecoder('utf-8', { fatal: true }).decode(await readBytes(Gio.File.new_for_path(path)));
 }
 
 export interface DBusSignalOptions {

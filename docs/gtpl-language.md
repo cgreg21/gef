@@ -154,6 +154,11 @@ GTPL follows Angular's built-in class and style binding model. Static `class` va
 
 In the Shell, `[state.selected]="isSelected"` sets a state of the theme, the `:selected` of its stylesheet. St sets `:hover`, `:active` and `:focus` itself.
 
+Two more bindings of the Shell replace code that would look for actors after the mount:
+
+- `[scrollIntoView]="isSelected"` scrolls the closest `StScrollView` as little as it takes to show the element, each time the value turns true: the current row of a list moved by the arrow keys.
+- `[autofocus]="true"` gives the keyboard to the element when it first appears on the stage. The value is read once.
+
 The `style` attribute and `[style]` accept CSS declarations or an object map. Use `[style.color]="textColor"` for a single property and `[style.width.px]="width"` to append a unit. A null or undefined property value removes that declaration. Camel-case object keys are converted to CSS kebab-case. Selectors and complete CSS rules belong in component stylesheets, not element attributes.
 
 GTK4 uses a widget-scoped `Gtk.CssProvider`; GNOME Shell uses the native St style API. These bindings do not depend on browser DOM support.

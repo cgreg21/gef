@@ -62,6 +62,8 @@ export interface ComponentRef<Instance, Node> {
    * the caller of a mounted component updates in place. Not reactive; `viewChild` is, inside the component.
    */
   refs<Refs extends object = Record<string, unknown>>(): Refs;
+  /** Gives an input a new value, as Angular's `ComponentRef.setInput`: for the code that mounted the component. */
+  setInput(name: string, value: unknown): void;
   onDestroy(callback: () => void): void;
   destroy(): void;
 }
@@ -97,7 +99,7 @@ function mountComponentUntracked<Instance, Node>(
   try {
     const instance = definition.create(injector);
     if (definition.dispose) resources.add(() => definition.dispose?.(instance));
-    const outputs = connectMembers(instance as object, definition.inputs ?? [], definition.outputs ?? [], inputs, resources, 'Component');
+    const { outputs, setInput } = connectMembers(instance as object, definition.inputs ?? [], definition.outputs ?? [], inputs, resources, 'Component');
     if (isComponentLifecycle(instance)) {
       if (typeof instance.onDestroy === 'function') resources.add(() => instance.onDestroy?.());
       if (typeof instance.ngOnDestroy === 'function') resources.add(() => instance.ngOnDestroy?.());
@@ -138,6 +140,7 @@ function mountComponentUntracked<Instance, Node>(
       injector,
       view,
       outputs,
+      setInput,
       refs: <Refs extends object>() => untracked(() => view.refs.first()) as Refs,
       onDestroy: (callback) => { resources.add(callback); },
       destroy: () => resources.dispose(),

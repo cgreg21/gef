@@ -235,7 +235,7 @@ export function connectMembers(
   provided: Readonly<Record<string, unknown>>,
   resources: { add(cleanup: () => void): unknown },
   kind: 'Component' | 'Directive',
-): Record<string, EventEmitter<unknown>> {
+): { readonly outputs: Record<string, EventEmitter<unknown>>; readonly setInput: (name: string, value: unknown) => void } {
   // Resources created in field initializers are destroyed with the component.
   for (const member of Object.keys(instance)) {
     const value = (instance as Record<string, unknown>)[member];
@@ -249,7 +249,8 @@ export function connectMembers(
     outputs[output.publicName] = emitter;
     resources.add(() => emitter.clear());
   }
-  for (const input of merge(declaredInputs, discovered.inputs)) {
+  const inputs = merge(declaredInputs, discovered.inputs);
+  for (const input of inputs) {
     makeInputReactive(instance, input.member);
     if (!(input.publicName in provided)) {
       if (isRequiredSignalInput((instance as Record<string, unknown>)[input.member])) {
@@ -267,7 +268,12 @@ export function connectMembers(
       writeInput(instance, input.member, value);
     }
   }
-  return outputs;
+  const setInput = (name: string, value: unknown): void => {
+    const input = inputs.find(({ publicName }) => publicName === name);
+    if (!input) throw new TypeError(`${kind} has no input "${name}".`);
+    untracked(() => writeInput(instance, input.member, value));
+  };
+  return { outputs, setInput };
 }
 
 export type { ReadonlySignal, SignalOptions };

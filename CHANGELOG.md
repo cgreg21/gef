@@ -5,6 +5,14 @@ pre-1.0 releases may introduce breaking changes between minor versions.
 
 ## Unreleased
 
+Added:
+
+- GNOME Shell: `[scrollIntoView]` scrolls the scroll view around an element each time the value turns true, and `[autofocus]` gives an element the keyboard when it first appears.
+- `ComponentRef.setInput(name, value)`, as in Angular: gives a mounted component a new input value.
+- `ShellModal`: a panel above everything that holds the keyboard and the pointer, closed by Escape or a press elsewhere. `configureShell` takes `Main` and `Shell` for it, both optional.
+- `animationsEnabled()`, and Shell motions that follow it: `appear`, `disappear`, `reveal`, `conceal`, `morph`, `settle`, `fadeIn`, `appearInTurn` and `pulse`.
+- `gioCall` wraps a Gio `_async`/`_finish` pair in a promise, and `folderBatches` reads a folder in batches.
+
 Fixed:
 
 - With `"sourcemap": true`, the source maps of the bundles lead to the right lines. They were shifted by the module path comments removed from the code.

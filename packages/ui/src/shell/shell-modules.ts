@@ -21,4 +21,7 @@ export interface ShellModules {
   readonly global: { readonly stage: unknown };
   /** `resource:///org/gnome/shell/ui/dnd.js`, for drag and drop (`makeDraggable`, drag monitors). */
   readonly DND?: any;
+  /** `gi://Shell` and `resource:///org/gnome/shell/ui/main.js`, for `ShellModal`. */
+  readonly Shell?: any;
+  readonly Main?: any;
 }

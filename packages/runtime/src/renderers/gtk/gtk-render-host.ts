@@ -596,6 +596,7 @@ export function createGtkRenderHost(
       for (const [attribute, value] of Object.entries(attributes)) {
         if (attribute === 'grow' || attribute === 'slot') continue;
         if (isDrawing && attribute === 'draw') continue;
+        if (attribute === 'autofocus' || attribute === 'scrollIntoView') throw new Error(`"${attribute}" is a binding of the GNOME Shell; GTK focuses the default widget of a window and scrolls its lists itself.`);
         if (attribute.startsWith('state.')) throw new Error(`"${attribute}" is a theme state of the GNOME Shell; GTK widgets set theirs themselves.`);
         if (isVirtualView && attribute === 'selected') continue;
         if (name === 'Flex' && attribute === 'wrap') continue;

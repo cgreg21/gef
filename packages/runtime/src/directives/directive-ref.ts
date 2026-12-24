@@ -93,7 +93,7 @@ function mountDirectiveUntracked<Instance extends object, Node>(
   try {
     const instance = definition.create(injector);
     if (definition.dispose) resources.add(() => definition.dispose?.(instance));
-    const outputs = connectMembers(instance, definition.inputs ?? [], definition.outputs ?? [], inputs, resources, 'Directive');
+    const { outputs } = connectMembers(instance, definition.inputs ?? [], definition.outputs ?? [], inputs, resources, 'Directive');
 
     if (isDirectiveLifecycle(instance)) {
       if (typeof instance.onDestroy === 'function') resources.add(() => instance.onDestroy?.());

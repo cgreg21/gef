@@ -5,6 +5,7 @@ import { effect } from '../../reactivity/signal.js';
 import { ResourceScope } from '../../resources/resource-scope.js';
 import { connectStCairoDraw, type StCairoDrawingArea } from '../../platform/cairo.js';
 import { mountDrawing } from '../drawing.js';
+import { autofocus, scrollIntoView } from './st-reveal.js';
 import { classNames, eventSignal, mergeStyleDeclarations, styleDeclarations, styleText } from '../gtpl-bindings.js';
 
 export interface StActor {
@@ -453,6 +454,7 @@ export function createStRenderHost(
         if (attribute === 'grow') continue;
         // `[ref]` is called with the finished actor, as the Shell host does; it is not a property.
         if (attribute === 'ref') { refValue = value; continue; }
+        if (attribute === 'autofocus' || attribute === 'scrollIntoView') continue;
         if (name === 'Flex' && attribute === 'wrap') continue;
         if (attribute === 'style') { styleValue = value; continue; }
         if (attribute === 'styleBinding') { styleBindingValue = value; continue; }
@@ -695,6 +697,16 @@ export function createStRenderHost(
           const write = (active: unknown): void => { if (active) actor.add_style_pseudo_class!(state); else actor.remove_style_pseudo_class!(state); };
           if (isGtplBinding(value)) resources.add(effect(() => write(value.get())));
           else write(value === true || value === 'true');
+        }
+        if ('autofocus' in attributes) {
+          const focused = isGtplBinding(attributes.autofocus) ? attributes.autofocus.get() : attributes.autofocus;
+          if (booleanValue('autofocus', focused === '' ? true : focused)) autofocus(actor, resources);
+        }
+        if ('scrollIntoView' in attributes) {
+          const { scrollIntoView: value } = attributes;
+          const show = scrollIntoView(actor, resources);
+          if (isGtplBinding(value)) resources.add(effect(() => show(Boolean(value.get()))));
+          else show(booleanValue('scrollIntoView', value));
         }
         if (name === 'StDrawingArea' && 'draw' in attributes) mountDrawing(attributes.draw, resources, (draw) =>
           connectStCairoDraw(actor as unknown as StCairoDrawingArea, (context, width, height) => draw(context, width, height, actor), resources));

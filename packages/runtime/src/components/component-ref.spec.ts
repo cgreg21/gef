@@ -42,6 +42,17 @@ describe('mountComponent', () => {
     parent.destroy();
   });
 
+  it('gives a mounted component new input values', () => {
+    @Component({ selector: 'test-input', template: '<TestLabel />' })
+    class TestComponent { @Input() label = 'one'; }
+    const parent = new Injector();
+    const component = mountDecoratedComponent(TestComponent, (_instance, runtime) => runtime.text('decorated'), parent, createHost());
+    component.setInput('label', 'two');
+    expect(component.instance.label).toBe('two');
+    expect(() => component.setInput('missing', 1)).toThrow('Component has no input "missing".');
+    parent.destroy();
+  });
+
   it('mounts nested decorated components and destroys them with the root view', () => {
     const lifecycle: string[] = [];
     const callbacks = new Map<Node, Array<() => void>>();

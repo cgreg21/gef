@@ -1,5 +1,9 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { bundleCompiledEntries, copyCompiledAssets, readBuildSettings } from './bundle-gjs.mjs';
 import {
   GOS_WIDGET_PACKAGE_LIMITS,
@@ -81,4 +85,53 @@ export async function packageGosWidget({ project = process.cwd(), output } = {})
   if (errors.length > 0) throw new Error(`The staged widget cannot be imported by g-os:\n- ${errors.join('\n- ')}`);
   process.stdout.write(`g-os widget package ready: ${relative(project, stage) || stage}\nImport this folder from the g-os widget manager.\n`);
   return stage;
+}
+
+const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
+
+/**
+ * Zips the staged package `dist-widget/<id>/` as `dist-widget/<id>-<version>.zip`, to attach to the release of the widget,
+ * and prints its SHA-256 with the entry for the `widgets.lock.json` of g-os. The repository of the entry is the one of
+ * package.json (`"repository": "github:owner/name"`).
+ */
+export async function releaseGosWidget({ project = process.cwd() } = {}) {
+  const { id, version } = await readJson(join(project, 'widget.json'));
+  const { version: packageVersion, repository } = await readJson(join(project, 'package.json'));
+  if (version !== packageVersion) throw new Error(`widget.json (${version}) and package.json (${packageVersion}) have different versions.`);
+  if (typeof repository !== 'string') throw new Error('package.json needs "repository": "github:owner/name".');
+  const stage = join(project, 'dist-widget');
+  const errors = await checkGosWidgetPackage(join(stage, id));
+  if (errors.length > 0) throw new Error(`Run gef package first:\n- ${errors.join('\n- ')}`);
+  const archive = join(stage, `${id}-${version}.zip`);
+  await rm(archive, { force: true });
+  execFileSync('zip', ['-qrX', archive, id], { cwd: stage });
+  const sha256 = createHash('sha256').update(await readFile(archive)).digest('hex');
+  const entry = { [id]: { repository: repository.replace(/^github:/, ''), version, sha256 } };
+  process.stdout.write(`${archive}\nsha256 ${sha256}\n\nwidgets.lock.json:\n${JSON.stringify(entry, null, 2)}\n`);
+  return { archive, entry };
+}
+
+/** The tests every g-os widget has in common, for `node --test` after a build: `testGosWidget(new URL('..', import.meta.url))`. */
+export async function testGosWidget(project) {
+  const { test } = await import('node:test');
+  const directory = fileURLToPath(project);
+  const read = (name) => readJson(join(directory, name));
+
+  test('package.json and widget.json have the same version', async () => {
+    assert.equal((await read('widget.json')).version, (await read('package.json')).version);
+  });
+
+  test('widget.json declares the g-os versions it supports', async () => {
+    assert.match((await read('widget.json')).requires['g-os'], /\d+\.\d+\.\d+/);
+  });
+
+  test('the compiled module exports create(context) and imports nothing from outside', async () => {
+    const source = await readFile(join(directory, 'dist/widget.js'), 'utf8');
+    assert.match(source, /export const create = /);
+    assert.doesNotMatch(source, /from '\.\.\//);
+  });
+
+  test('the staged package can be imported by g-os', async () => {
+    assert.deepEqual(await checkGosWidgetPackage(await packageGosWidget({ project: directory })), []);
+  });
 }

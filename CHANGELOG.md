@@ -11,6 +11,10 @@ Added:
 - `ComponentRef.setInput(name, value)`, as in Angular: gives a mounted component a new input value.
 - `ShellModal`: a panel above everything that holds the keyboard and the pointer, closed by Escape or a press elsewhere. `configureShell` takes `Main` and `Shell` for it, both optional.
 - `animationsEnabled()`, and Shell motions that follow it: `appear`, `disappear`, `reveal`, `conceal`, `morph`, `settle`, `fadeIn`, `appearInTurn` and `pulse`.
+- `dbusProxy(Gio, target, scope)` creates a D-Bus proxy in the background and frees it with its scope, and `PowerDevices` follows the devices of UPower: batteries, mice, headsets…
+- GNOME Shell: `addShortcut(scope, settings, key, modes, run)` for a keyboard shortcut that lasts as long as its scope, `createTaskScheduler()` and `every(seconds, callback, scope)`.
+- `parseColor` and `cssColor` for hexadecimal colours, `textStyle` and `coverStyle` for St styles, `rateText`, `batteryIcon`, `percentOf`, `scrollSteps` and `registerUniqueClass`.
+- `gef widget-release` zips a g-os widget for a release, and `testGosWidget` runs the tests that every widget has in common.
 - `gioCall` wraps a Gio `_async`/`_finish` pair in a promise, and `folderBatches` reads a folder in batches.
 
 Fixed:

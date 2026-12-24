@@ -4,6 +4,8 @@ export * from './actor-utils.js';
 export * from './mount.js';
 export * from './motion.js';
 export * from './modal.js';
+export * from './shortcut.js';
+export * from './timers.js';
 export * from './icons.js';
 export * from './progress-ring.js';
 export * from './scrolling-label.js';

@@ -259,6 +259,15 @@ gef widget-check
 gef widget-check dist-widget/my-clock
 ```
 
+### `gef widget-release`
+
+Zips the package that `gef package` staged as
+`dist-widget/<id>-<version>.zip`, to attach to the release of the widget, and
+prints its SHA-256 with the entry for the `widgets.lock.json` of g-os.
+`widget.json` and `package.json` must have the same version, and
+`package.json` must name the repository: `"repository": "github:owner/name"`.
+Exit code 1 tells what is missing. It needs the `zip` command.
+
 ## Exit status
 
 - `0`: command completed successfully.

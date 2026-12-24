@@ -14,6 +14,7 @@ import { runBuild } from './commands/build.js';
 import type { TypeScriptProjectOptions, TypeScriptProjectResult } from '../../compiler/src/index.js';
 import { runEgoCheck } from './commands/ego-check.js';
 import { runWidgetCheck } from './commands/widget-check.js';
+import { runWidgetRelease } from './commands/widget-release.js';
 import { runTemplateCommand } from './commands/template.js';
 import { runCompileTypeScript } from './commands/compile-ts.js';
 import { runCompileNative } from './commands/compile-native.js';
@@ -83,6 +84,7 @@ Usage:
   gef doctor
   gef ego-check <staged-extension-directory>
   gef widget-check [g-os-widget-directory]
+  gef widget-release
   gef --help
 
 Commands:
@@ -100,6 +102,7 @@ Commands:
   doctor     Check Node.js, Sass and native GNOME prerequisites.
   ego-check  Validate a staged extension against basic EGO requirements.
   widget-check Validate a g-os widget project or staged package (widget.json and files).
+  widget-release Zip the staged g-os widget for a release and print its widgets.lock.json entry.
 
 Components only import TypeScript modules: gef build compiles their templates ahead of time.`;
 
@@ -112,6 +115,7 @@ export async function runCli(args: readonly string[] = process.argv.slice(2), io
 
   if (command === 'ego-check') return runEgoCheck(inputArg, io);
   if (command === 'widget-check') return runWidgetCheck(inputArg, io);
+  if (command === 'widget-release') return runWidgetRelease(io);
   if (command === 'doctor') return runDoctor(io);
 
   if (command === 'build') return runBuild(args.slice(1), io);

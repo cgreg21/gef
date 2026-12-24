@@ -140,15 +140,36 @@ export async function bundleFramework(outdir, { treeShaking = true, minify = fal
 
 /**
  * esbuild writes a `// <module path>` line above each module of a non-minified bundle. Those lines only
- * expose the build layout, so the lines that hold nothing but a module path are removed from the bundles.
+ * expose the build layout, so the lines that hold nothing but a module path are removed from the bundles,
+ * and from their source maps, which describe the generated lines one by one.
  */
 async function stripModulePathComments(stage) {
   for (const entry of await readdir(stage, { withFileTypes: true })) {
     if (!entry.isFile() || extname(entry.name) !== '.js') continue;
     const file = join(stage, entry.name);
     const source = await readFile(file, 'utf8');
-    const kept = source.split('\n').filter((line) => !/^\/\/ \S+\.(?:js|mjs|ts)$/.test(line)).join('\n');
-    if (kept !== source) await writeFile(file, kept);
+    const lines = source.split('\n');
+    const removed = new Set(lines.flatMap((line, index) => (/^\/\/ \S+\.(?:js|mjs|ts)$/.test(line) ? [index] : [])));
+    if (removed.size === 0) continue;
+    const withoutRemoved = (list) => list.filter((_line, index) => !removed.has(index));
+    const map = await readSourceMap(`${file}.map`);
+    if (map) {
+      // One group of `mappings` per line. Those of the comments are empty, so the positions of the other groups,
+      // relative to the ones before, stay right.
+      map.mappings = withoutRemoved(map.mappings.split(';')).join(';');
+      await writeFile(`${file}.map`, JSON.stringify(map));
+    }
+    await writeFile(file, withoutRemoved(lines).join('\n'));
+  }
+}
+
+/** The source map of a bundle, or undefined when the build makes none. */
+async function readSourceMap(file) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    if (error?.code === 'ENOENT') return undefined;
+    throw error;
   }
 }
 

@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { SourceMap } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +90,37 @@ describe('framework modes of the bundler', () => {
     await bundleCompiledEntries(compiled, on, { sourcemap: true });
     await expect(readFile(join(off, 'extension.js.map'), 'utf8')).rejects.toThrow();
     expect(await readFile(join(on, 'extension.js.map'), 'utf8')).toContain('"mappings"');
+  });
+
+  it('source maps lead to the right lines, in the bundles and in the shared framework', async () => {
+    const compiled = await project(root);
+    // Several modules: esbuild writes a comment above each one, and the bundler removes them.
+    await writeFile(join(compiled, 'sub', 'first.js'), "// A note.\nexport function first() {\n  return 'first value';\n}\n");
+    await writeFile(join(compiled, 'sub', 'second.js'), "import { first } from './first.js';\n\nexport function second() {\n  return first() + 'second value';\n}\n");
+    await writeFile(join(compiled, 'extension.js'), "import { Component } from 'gnome-extension-framework/runtime';\nimport { second } from './sub/second.js';\nexport const a = Component;\nexport const last = second() + 'last value';\n");
+    const original = async (file: string, text: string) => {
+      const lines = (await readFile(file, 'utf8')).split('\n');
+      const line = lines.findIndex((item) => item.includes(text));
+      const map = new SourceMap(JSON.parse(await readFile(`${file}.map`, 'utf8')));
+      const entry = map.findEntry(line, lines[line]!.search(/\S/)) as { originalSource: string; originalLine: number };
+      const content = map.payload.sourcesContent[map.payload.sources.indexOf(entry.originalSource)]!;
+      return { source: entry.originalSource.split('/').at(-1), line: content.split('\n')[entry.originalLine] };
+    };
+    for (const framework of ['bundle', 'marker', 'shared']) {
+      const stage = join(root, `maps-${framework}`);
+      await bundleCompiledEntries(compiled, stage, { framework, sourcemap: true, entries: ['extension.js'] });
+      const bundle = join(stage, 'extension.js');
+      expect(await readFile(bundle, 'utf8')).not.toMatch(/^\/\/ \S+\.js$/m);
+      expect(await original(bundle, 'first value')).toEqual({ source: 'first.js', line: "  return 'first value';" });
+      expect(await original(bundle, 'second value')).toEqual({ source: 'second.js', line: "  return first() + 'second value';" });
+      expect(await original(bundle, 'last value')).toEqual({ source: 'extension.js', line: "export const last = second() + 'last value';" });
+    }
+    const shared = join(root, 'framework');
+    await bundleFramework(shared, { sourcemap: true, treeShaking: true });
+    const files = (await readdir(shared)).filter((name) => name.endsWith('.js'));
+    const text = 'function signalGetter() {';
+    const sources = await Promise.all(files.map(async (name) => ((await readFile(join(shared, name), 'utf8')).includes(text) ? original(join(shared, name), text) : undefined)));
+    expect(sources.filter(Boolean)).toEqual([{ source: expect.stringMatching(/^signal\.[jt]s$/), line: expect.stringContaining(text) }]);
   });
 
   it('the code stays readable by default and is minified when asked', async () => {

@@ -3,6 +3,12 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
+## Unreleased
+
+Fixed:
+
+- With `"sourcemap": true`, the source maps of the bundles lead to the right lines. They were shifted by the module path comments removed from the code.
+
 ## 0.1.0-alpha.12 - 2026-12-22
 
 Breaking changes:

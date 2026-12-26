@@ -31,6 +31,7 @@ const Main = {
   popModal: vi.fn(),
 };
 const Clutter = {
+  Actor: FakeActor,
   BinLayout: class {}, EVENT_STOP: true, EVENT_PROPAGATE: false, KEY_Escape: 27,
   EventType: { BUTTON_PRESS: 1, TOUCH_BEGIN: 2, KEY_PRESS: 3 }, AnimationMode: {},
 };

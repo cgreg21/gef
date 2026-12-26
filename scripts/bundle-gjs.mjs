@@ -4,7 +4,7 @@ import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Imports that GNOME Shell and GJS provide at runtime: they stay external in the bundles. */
-export const GJS_EXTERNALS = ['gi://*', 'resource:///*', 'system'];
+export const GJS_EXTERNALS = ['gi://*', 'resource:///*', 'system', 'cairo'];
 
 /** The build settings a project sets in its `gef.json` entry; `DEFAULT_SETTINGS` applies when the file or the setting is absent. */
 export const BUILD_SETTINGS = ['treeShaking', 'minify', 'sourcemap', 'framework'];

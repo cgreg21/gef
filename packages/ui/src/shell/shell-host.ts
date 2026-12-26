@@ -17,7 +17,7 @@ const elements = new WeakMap<ShellModules, ShellElements>();
  * children does (Clutter does not pass expansion up by itself here). It hides itself when it shows nothing.
  */
 function buildElements(modules: ShellModules): ShellElements {
-  const { St, Clutter, GObject, global } = modules;
+  const { St, Clutter, GObject } = modules;
 
   const FragmentBox = GObject.registerClass({ GTypeName: 'GefFragmentBox' }, class FragmentBox extends St.BoxLayout {
     constructor(props: Props = {}) {
@@ -26,20 +26,50 @@ function buildElements(modules: ShellModules): ShellElements {
       this.followChildren();
     }
 
+    /**
+     * Past St.BoxLayout, which only sets the spacing of the box's own style: it has none, so each change of style would
+     * put the spacing to zero and back, and lay the box out again, even in the middle of a layout.
+     */
+    vfunc_style_changed(): void {
+      (St.Widget.prototype as any).vfunc_style_changed.call(this);
+      this.followSpacing();
+    }
+
+    /**
+     * Set on the layout and not as a CSS style: a style of its own would make the Shell match the box, and all that is
+     * in it, with the whole theme once more. A box that was given a style has the spacing of that style.
+     */
+    private followSpacing(): void {
+      let owner: any = this;
+      while (owner instanceof FragmentBox && !owner.get_style())
+        owner = owner.get_parent();
+      if (!(owner instanceof St.Widget) || !owner.get_stage())
+        return;
+      const layout = this.layout_manager as any;
+      const spacing = Math.round((owner as any).get_theme_node().get_length('spacing'));
+      if (layout.spacing !== spacing)
+        layout.spacing = spacing;
+    }
+
     private followParent(): void {
       let watched: [any, number[]] | null = null;
-      this.connect('parent-set', () => {
-        if (watched)
-          watched[1].forEach(id => watched![0].disconnect(id));
+      let destroyed = false;
+      const release = () => {
+        watched?.[1].forEach(id => watched![0].disconnect(id));
         watched = null;
+      };
+      // The parent can outlive the box: it would then call a box that is gone.
+      this.connect('destroy', () => {
+        destroyed = true;
+        release();
+      });
+      this.connect('parent-set', () => {
+        release();
         const parent = this.get_parent();
-        if (!(parent instanceof St.Widget))
+        if (destroyed || !(parent instanceof St.Widget))
           return;
         const sync = () => {
-          if (parent.get_stage()) {
-            const scale = St.ThemeContext.get_for_stage(global.stage as any).scale_factor;
-            this.set_style(`spacing: ${parent.get_theme_node().get_length('spacing') / scale}px;`);
-          }
+          this.followSpacing();
           if (parent instanceof St.BoxLayout) {
             this.orientation = parent.orientation;
             (this.layout_manager as any).homogeneous = (parent.layout_manager as any).homogeneous;
@@ -67,6 +97,11 @@ function buildElements(modules: ShellModules): ShellElements {
         signals.get(child)?.forEach(id => child.disconnect(id));
         signals.delete(child);
         sync();
+      });
+      this.connect('destroy', () => {
+        for (const [child, ids] of signals)
+          ids.forEach(id => child.disconnect(id));
+        signals.clear();
       });
       sync();
     }

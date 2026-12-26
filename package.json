@@ -89,6 +89,7 @@
       "types": "./dist/ui/src/platform/bootstrap-gtk.d.ts",
       "import": "./dist/ui/src/platform/bootstrap-gtk.js"
     },
+    "./scripts/bundle-gjs.mjs": "./scripts/bundle-gjs.mjs",
     "./scripts/package-app.mjs": "./scripts/package-app.mjs",
     "./scripts/package-appimage.mjs": "./scripts/package-appimage.mjs",
     "./scripts/package-shell.mjs": "./scripts/package-shell.mjs",

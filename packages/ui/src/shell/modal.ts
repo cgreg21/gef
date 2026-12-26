@@ -33,15 +33,20 @@ export class ShellModal {
   /** Opens a panel in the middle of the free area, or where the placement says; `null` for a panel that already has its place. */
   open(panel: Actor, placement: ModalPlacement | null = {}): void {
     this.close();
-    const { St, Shell, Main, global } = shellModules();
+    const { Clutter, Shell, Main, global } = shellModules();
     if (!Main || !Shell) throw new Error('ShellModal needs Main and Shell in configureShell(modules).');
-    const layer = new St.Widget({ reactive: true, width: (global.stage as any).width, height: (global.stage as any).height });
+    // Not a widget of St: its focus and its place among the others would be part of the style of all that is in the panel,
+    // which the Shell would then find several times.
+    const layer = new Clutter.Actor({ reactive: true, width: (global.stage as any).width, height: (global.stage as any).height });
     Main.layoutManager.uiGroup.add_child(layer);
     this.#layer = layer;
     this.#grab = Main.pushModal(layer, { actionMode: Shell.ActionMode.POPUP });
     // The panel comes after the grab, which moves the keyboard to the layer.
+    const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.currentMonitor.index);
+    // Before the panel is on the stage, which gives a style to all that is in it.
+    if (placement) limitPanel(panel, area, placement.height);
     layer.add_child(panel);
-    if (placement) placePanel(panel, Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.currentMonitor.index), placement);
+    if (placement) placePanel(panel, area, placement.top);
     layer.connect('captured-event', (_layer: unknown, event: any) => this.#handle(event, panel));
     appear(panel);
   }
@@ -72,12 +77,15 @@ export class ShellModal {
   }
 }
 
-/** Places a panel that is on the stage, where the theme gives it its size. */
-function placePanel(panel: Actor, area: Rectangle, { top, height = 1 }: ModalPlacement): void {
-  // A style, not a height: the panel stays as small as its content, and follows it.
+/** Limits a panel to a part of the free height, before it is on the stage. A style, not a height: the panel stays as small as its content, and follows it. */
+export function limitPanel(panel: Actor, area: Rectangle, height = 1): void {
   const { St, global } = shellModules();
   const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
   panel.set_style(`${panel.get_style() ?? ''} max-height: ${Math.round(area.height * height / scale)}px;`);
+}
+
+/** Places a panel that is on the stage, where the theme gives it its size: centred, or `top` tells where it starts. */
+export function placePanel(panel: Actor, area: Rectangle, top?: number): void {
   const [, , width, natural] = panel.get_preferred_size();
   const y = top === undefined ? Math.max(0, area.height - natural) / 2 : area.height * top;
   panel.set_position(Math.round(area.x + (area.width - width) / 2), Math.round(area.y + y));

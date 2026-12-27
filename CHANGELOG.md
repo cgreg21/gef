@@ -3,7 +3,9 @@
 All notable changes to GEF are documented here. GEF uses Semantic Versioning;
 pre-1.0 releases may introduce breaking changes between minor versions.
 
-## Unreleased
+## 0.1.0-alpha.13 - 2026-12-27
+
+The first published version since 0.1.0-alpha.11: it also brings everything listed under 0.1.0-alpha.12, breaking changes included.
 
 Added:
 
@@ -22,6 +24,15 @@ Added:
 Fixed:
 
 - With `"sourcemap": true`, the source maps of the bundles lead to the right lines. They were shifted by the module path comments removed from the code.
+- GNOME Shell: a fragment sets its spacing on its layout. As a CSS style, it made the Shell match the whole theme once more.
+- GNOME Shell: a fragment that is destroyed stops listening to its former parent.
+- `cairo` stays external in the GJS bundles.
+- `npm run check` builds the packages before the unit tests, which read the compiled framework.
+
+Changed:
+
+- `scripts/bundle-gjs.mjs` is exported by the package.
+- Generated projects depend on `gnome-extension-framework@^0.1.0-alpha.13`.
 
 ## 0.1.0-alpha.12 - 2026-12-22
 
